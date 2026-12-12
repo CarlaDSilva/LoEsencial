@@ -63,6 +63,8 @@
   .nowmeta{flex:1; min-width:0;}
   .nowmeta .t1{font-family:var(--sans); font-size:15px; font-weight:600;}
   .nowmeta .t2{margin-top:2px;}
+  .caption{margin-top:14px; padding-top:13px; border-top:1px solid var(--line); font-family:var(--serif); font-size:17px; line-height:1.5; color:var(--text); min-height:1.5em;}
+  .caption:empty, .caption[hidden]{display:none;}
 
   /* ---------- tono del día ---------- */
   .tono{margin:16px 0 6px;}
@@ -78,7 +80,7 @@
   .seg .head{display:flex; align-items:center; gap:10px; margin-bottom:7px;}
   .seg .dot{width:9px; height:9px; border-radius:50%; flex:0 0 auto;}
   .seg .marker{font-family:var(--sans); font-size:11px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--muted);}
-  .ask{background:transparent; cursor:pointer;}
+  .ask{margin-left:auto; width:26px; height:26px; flex:0 0 auto; border-radius:50%; border:1px solid var(--line); background:transparent; color:var(--muted); font-family:var(--serif); font-weight:700; font-size:15px; line-height:1; cursor:pointer;}
   .ask.on{border-color:var(--accent); color:var(--accent);}
   .seg .body{font-size:19px;}
   .seg.special .body{font-family:var(--sans); font-weight:500; font-size:17.5px;}
@@ -92,7 +94,7 @@
   .caret{margin-left:8px; width:26px; height:26px; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; border:none; background:transparent; color:var(--muted); cursor:pointer; transition:transform .2s ease;}
   .seg.collapsed .caret{transform:rotate(-90deg);}
   .seg.collapsed .body, .seg.collapsed .ctx, .seg.collapsed .src, .seg.collapsed .deep, .seg.collapsed .acts, .seg.collapsed .histbox{display:none;}
-  .acts{display:flex; flex-wrap:wrap; gap:8px; margin-top:11px;}
+  .acts{display:flex; gap:8px; margin-top:11px;}
   .actbtn{font-family:var(--sans); font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); background:transparent; border:1px solid var(--line); border-radius:14px; padding:6px 14px; cursor:pointer;}
   .actbtn.on{border-color:var(--accent); color:var(--accent);}
   .histbtn{font-family:var(--sans); font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); background:transparent; border:1px solid var(--line); border-radius:14px; padding:5px 12px; cursor:pointer;}
@@ -190,6 +192,7 @@
           <div class="t2 data" id="nowMeta"></div>
         </div>
       </div>
+      <div class="caption" id="caption" hidden></div>
     </section>
 
     <div class="tono">
@@ -239,6 +242,10 @@
         <div><label>Explicaciones desplegadas</label><div class="hint">Cada "Más a fondo" sale ya abierto y se lee dentro del informativo. Usa más IA.</div></div>
         <div class="sw" data-flag="explicaAuto"></div>
       </div>
+      <div class="row">
+        <div><label>Subtítulos</label><div class="hint">Muestra en el reproductor la frase que se está leyendo.</div></div>
+        <div class="sw on" data-flag="subtitulos"></div>
+      </div>
 
       <div class="devonly">
       <h2>Fuente de noticias</h2>
@@ -272,6 +279,7 @@
       <div class="row" style="border:none; padding-top:2px;">
         <a class="srclink" id="linkNeuronas" href="https://dash.cloudflare.com/?to=/:account/ai/workers-ai">Ver mis neuronas en Cloudflare</a>
       </div>
+      </div>
 
       <h2>Voz</h2>
       <div class="vnote">La voz neural (IA) habla español de verdad y suena igual de bien en el iPad. Usa Azure: gratis hasta medio millón de caracteres al mes (de sobra para tres personas) y, al ser plan F0, no puede cobrarte de más. Si la apagas, se usa la voz del dispositivo.</div>
@@ -297,7 +305,6 @@
         <div style="flex:1"><label for="voiceSel">Voz del sistema (si la IA está apagada)</label></div>
         <select class="dur" id="voiceSel" style="max-width:62%"></select>
       </div>
-      </div>
 
       <h2>Tono de la locución</h2>
       <div class="row" style="border:none; padding-bottom:4px;">
@@ -312,7 +319,7 @@
 
       <h2>Velocidad de lectura</h2>
       <div class="row" style="border:none;">
-        <input type="range" id="speed" min="0.5" max="2.0" step="0.05" value="1" class="slider" aria-label="Velocidad de lectura">
+        <input type="range" id="speed" min="0.8" max="1.5" step="0.05" value="1" class="slider" aria-label="Velocidad de lectura">
         <span class="data" id="speedVal" style="min-width:48px; text-align:right;">1.00×</span>
       </div>
 
@@ -326,30 +333,14 @@
         <button id="devOff" class="histbtn" type="button">Ocultar opciones dev</button>
       </div>
       </div>
-
-      <h2>Actualización</h2>
-      <div class="row" style="border:none;">
-        <button id="forceUpdate" class="reloadbtn" type="button">⟳ Cargar última versión</button>
-      </div>
     </div>
   </div>
 
 <script>
 "use strict";
 
-/* ── v17: Safari iOS SW stale-cache fix + error recovery ── */
-window.onerror = function(msg, src, line) {
-  document.body.innerHTML = '<div style="padding:2rem;font-family:sans-serif"><h2>Error al cargar</h2><p>'+msg+' (línea '+line+')</p><button onclick="(async()=>{if(navigator.serviceWorker){const r=await navigator.serviceWorker.getRegistrations();for(const x of r)await x.unregister();}const k=await caches.keys();for(const c of k)await caches.delete(c);location.reload(true)})()">⟳ Borrar caché y recargar</button></div>';
-};
-// Unregister any stale service workers from previous versions
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then(function(regs) {
-    for (var r of regs) r.unregister();
-  });
-}
-
 const NOMBRE = "Lo Esencial";
-const APP_VER = "17";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "13";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -427,8 +418,8 @@ const HIDE = new Set(["internacional","politica","sucesos"]);
 const TONO_COLOR = { positiva:"var(--pos)", neutra:"var(--neu)", negativa:"var(--neg)" };
 const TONO_LABEL = { positiva:"Positiva", neutra:"Neutra", negativa:"Negativa" };
 const DUR_BLOCKS_DEPRECATED = null;
-const CONNECTORS = ["", "Cambiamos de tema.", "En otro orden de cosas.", "Seguimos.", "Mientras tanto.", "Y antes de cerrar,"];
-const CONNECTORS_IRONIA = ["", "Cómo no, otra cosa más.", "Por si te faltaban motivos,", "Atención, que viene una de las buenas.", "Y mientras nadie miraba,", "Para rematar la función,", "Lo de siempre:", "Como era de esperar,", "Y en otro orden de cosas,", "Siguiendo la tónica,", "Y mientras tanto,", "Pues bien,", "Dicho esto,", "A todo esto,", "Y por si faltaba algo,", "Sin ir más lejos,"];
+const CONNECTORS = ["", "Cambiamos de tema.", "En otro orden de cosas.", "Seguimos.", "Mientras tanto.", "Y antes de cerrar,", "Pasamos a otra cosa.", "Por otra parte.", "Vamos con lo siguiente.", "Seguimos con el repaso.", "Y además,", "En paralelo,", "Cambiando de asunto,", "Continuamos."];
+const CONNECTORS_IRONIA = ["", "Cómo no, otra cosa más.", "Por si te faltaban motivos,", "Atención, que viene una de las buenas.", "Y mientras nadie miraba,", "Para rematar la función,", "Agárrate, que hay más.", "Y la cosa no acaba ahí.", "Siguiente parada del despropósito.", "Porque un día da para mucho,", "Y como no podía ser de otra forma,", "Lo próximo tampoco tiene desperdicio.", "Tranquila, que todavía hay,", "Y ahora, lo que nadie pidió:"];
 
 /* ====== estado ====== */
 const store = {
@@ -436,20 +427,75 @@ const store = {
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 };
 const cfg = store.get("loesencial_cfg", {
-  dur:5, noAmargues:false, soloImportante:false, velInteligente:true, speed:1, paywall:false, voiceIA:true, explicaAuto:false,
+  dur:5, noAmargues:false, soloImportante:false, velInteligente:true, speed:1, paywall:false, voiceIA:true, explicaAuto:false, subtitulos:true,
   tono:"calmado", voiceURI:"", workerUrl:"", vozIA:"es-ES-ElviraNeural",
-  intereses:["ciencia","tecnologia","informatica","economia","cultura","españa","vigo","galicia","morrazo","bueu","medioambiente","argentina","mujeres","deportes"],
+  intereses:["ciencia","tecnologia","informatica","economia","cultura","españa","vigo","galicia","morrazo","bueu","medioambiente","argentina","mujeres"],
   fuentesSel: null,           // null = todos los medios; si no, array de ids de FEEDS
-  busquedas: ["argentina","galicia","vigo","morrazo","bueu","medioambiente","mujeres","deportes"],
+  busquedas: ["argentina","galicia","vigo","morrazo","bueu","medioambiente","mujeres"],
   terminos: [],               // términos de búsqueda libres, p. ej. nombres propios
   dev: false                  // modo desarrollador (toca el título de Ajustes 13 veces)
 });
-if (!Array.isArray(cfg.busquedas)) cfg.busquedas = ["argentina","galicia","vigo","morrazo","bueu","medioambiente","mujeres"];
-if(cfg.workerUrl && !cfg.voiceIA && !cfg._iaDefaulted){ cfg.voiceIA = true; cfg._iaDefaulted = 1; }
-if (!Array.isArray(cfg.intereses)) cfg.intereses = ["ciencia","tecnologia","informatica","economia","cultura","españa","vigo","galicia","morrazo","bueu","medioambiente","argentina","mujeres"];
-if (!Array.isArray(cfg.terminos)) cfg.terminos = [];
 let CATALOGO = { fuentes: [], intereses: [] };
-if(!cfg.intereses.includes("deportes")) cfg.intereses.push("deportes");
+// migración única: encender la voz neural para quienes ya tenían ajustes guardados (pueden apagarla; ya es visible)
+try{ if(!localStorage.getItem("loesencial_mig_voz12")){ cfg.voiceIA = true; localStorage.setItem("loesencial_mig_voz12","1"); store.set("loesencial_cfg", cfg); } }catch(e){}
+
+/* ====== FEATURE 2: caché por día ======
+ * Guarda el resumen/contexto/historia ya generados por artículo y por día.
+ * Reabrir la app el mismo día reutiliza el texto (no se vuelve a pedir a la IA = menos consumo).
+ * La clave incluye el tono, porque el texto cambia con el tono. */
+const DIA = (()=>{ const d=new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); })();
+let IACACHE = (()=>{ const c=store.get("loesencial_iacache",{dia:DIA,m:{}}); return (c.dia===DIA)?c:{dia:DIA,m:{}}; })();
+function cacheKey(url){ return (url||"") + "|" + cfg.tono; }
+function cacheGet(url){ return IACACHE.m[cacheKey(url)] || null; }
+function cacheSet(url, campo, valor){
+  if(!url) return;
+  const k=cacheKey(url); const e=IACACHE.m[k]||{}; e[campo]=valor; IACACHE.m[k]=e;
+  try{ store.set("loesencial_iacache", IACACHE); }catch(ex){}
+}
+
+/* ====== FEATURE 3: anti-repetición entre días + continuidad ======
+ * Registro de noticias ya emitidas (por día). Una noticia no se repite en días
+ * posteriores; si es claramente la misma historia con novedades, se marca como
+ * "seguimiento" ("esto viene de días atrás") en vez de repetirse sin más. */
+const STOP = new Set("de la el los las un una unos unas y o a en con por para su sus al del lo le les se que como mas más este esta estos estas ante tras sobre entre hasta desde muy ya no si sí ha han hay son fue era".split(" "));
+function normTitulo(t){ return (t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9ñ ]/g," ").replace(/\s+/g," ").trim(); }
+function clavesTitulo(t){ return normTitulo(t).split(" ").filter(w=>w.length>3 && !STOP.has(w)); }
+let VISTAS = (()=>{ try{ return store.get("loesencial_vistas", {}); }catch(e){ return {}; } })();
+function podarVistas(){
+  // conservar solo los últimos 10 días
+  const corte = Date.now() - 10*86400000;
+  let cambio=false;
+  for(const k in VISTAS){ if((VISTAS[k].ts||0) < corte){ delete VISTAS[k]; cambio=true; } }
+  if(cambio) try{ store.set("loesencial_vistas", VISTAS); }catch(e){}
+}
+podarVistas();
+function vistaDe(it){
+  const n = normTitulo(it.titulo||it.texto||"");
+  return VISTAS[it.url] || VISTAS["t:"+n] || null;
+}
+function esOtroDia(v){ return v && v.dia && v.dia !== DIA; }
+// ¿la noticia solapa con un tema ya emitido otro día? (misma historia con novedades)
+function seguimientoDe(it){
+  const kw = clavesTitulo(it.titulo||"");
+  if(kw.length < 3) return false;
+  for(const k in VISTAS){
+    const v = VISTAS[k];
+    if(!esOtroDia(v) || !v.kw) continue;
+    const setV = new Set(v.kw);
+    const comunes = kw.filter(w=>setV.has(w)).length;
+    if(comunes >= 3) return true;   // comparte ≥3 palabras clave con algo de otro día
+  }
+  return false;
+}
+function registrarVista(it){
+  const n = normTitulo(it.titulo||it.texto||"");
+  const prev = VISTAS[it.url] || VISTAS["t:"+n];
+  if(prev) return;   // mantener el primer día en que se vio
+  const reg = { dia: DIA, ts: Date.now(), kw: clavesTitulo(it.titulo||"") };
+  if(it.url) VISTAS[it.url] = reg;
+  VISTAS["t:"+n] = reg;
+}
+function guardarVistas(){ try{ store.set("loesencial_vistas", VISTAS); }catch(e){} }
 
 /* ====== generación del guion (reglas, sin IA) ====== */
 /* ====== limpieza y clasificación de noticias reales ====== */
@@ -460,6 +506,9 @@ const POS_RE = /(acuerdo|r[eé]cord|avance|mejora|premio|rescate|descubr|[eé]xi
 function clasificar(t){ const s=(t||"").toLowerCase(); if(NEG_RE.test(s)) return "negativa"; if(POS_RE.test(s)) return "positiva"; return "neutra"; }
 function esJunk(t){ return JUNK_RE.test(t||""); }
 function esSensible(t){ return SENSIBLE_RE.test(t||""); }
+function limpiarInicio(s){
+  return String(s||"").replace(/^[\s"'“”«».…·\-–—]+/, "").trim();
+}
 function limpiarTitulo(t){
   let s = (t||"").split(/\s[|·]\s/)[0].replace(/\s+/g," ").trim();
   s = s.replace(/[\s.]*(…|\.\.\.)+\s*$/,"").trim();   // fuera puntos suspensivos finales
@@ -472,67 +521,117 @@ const FIRMAS = {
   serio:[
     `{F}. Esto es ${NOMBRE}. Estas son las noticias principales del día.`,
     `Buenos días. {F}. Comienza ${NOMBRE} con la información más relevante de la jornada.`,
-    `{F}. Bienvenida a ${NOMBRE}. Le ponemos al corriente de la actualidad.`
+    `{F}. Bienvenida a ${NOMBRE}. Le ponemos al corriente de la actualidad.`,
+    `{F}. Arranca ${NOMBRE}. Repasamos lo que de verdad ha marcado el día.`,
+    `Hoy es {F}. Esto es ${NOMBRE}, con los hechos y poco más.`,
+    `{F}. ${NOMBRE} al habla. Empezamos con lo importante.`,
+    `Buenos días. {F}. En ${NOMBRE}, la jornada resumida en lo que cuenta.`,
+    `{F}. Aquí ${NOMBRE}. Lo esencial de hoy, sin rodeos.`
   ],
   calmado:[
     `Buenos días. {F}. Esto es ${NOMBRE}: lo que ha pasado hoy, con calma y sin el ruido de costumbre.`,
     `Hola, muy buenas. Hoy es {F}. Aquí ${NOMBRE}, las noticias que importan, sin prisa.`,
-    `{F}. Respira. Esto es ${NOMBRE}: el día, contado con tranquilidad.`
+    `{F}. Respira. Esto es ${NOMBRE}: el día, contado con tranquilidad.`,
+    `Buenos días. {F}. Nos tomamos el día con calma en ${NOMBRE}.`,
+    `{F}. Aquí ${NOMBRE}. Sin agobios: solo lo que necesitas saber.`,
+    `Hola. Hoy es {F}. ${NOMBRE} te pone al día sin estridencias.`,
+    `{F}. Bienvenida a ${NOMBRE}. Vamos despacio, pero vamos.`,
+    `Buenos días. {F}. En ${NOMBRE}, la actualidad a un ritmo que se disfruta.`
   ],
   analitico:[
     `{F}. Esto es ${NOMBRE}. Hoy no solo te cuento qué ha pasado, sino por qué importa.`,
     `Buenos días. {F}. Arranca ${NOMBRE}: las claves del día y lo que hay detrás.`,
-    `{F}. Aquí ${NOMBRE}, desgranando la actualidad pieza a pieza.`
+    `{F}. Aquí ${NOMBRE}, desgranando la actualidad pieza a pieza.`,
+    `{F}. En ${NOMBRE} miramos más allá del titular: causas y consecuencias.`,
+    `Buenos días. {F}. ${NOMBRE} te da los hechos y el porqué de cada uno.`,
+    `{F}. Esto es ${NOMBRE}. Hoy conectamos los puntos del día.`,
+    `{F}. Bienvenida a ${NOMBRE}: menos ruido, más contexto.`,
+    `Hoy es {F}. En ${NOMBRE}, la actualidad explicada, no solo contada.`
   ],
   ligero:[
     `¡Buenas! {F}. Esto es ${NOMBRE}: el día en versión fácil de digerir.`,
     `Hola hola. {F}. Aquí ${NOMBRE}, las noticias sin que se te haga bola.`,
-    `{F}. Arrancamos ${NOMBRE} con buen rollo y lo esencial.`
+    `{F}. Arrancamos ${NOMBRE} con buen rollo y lo esencial.`,
+    `¡Buenos días! {F}. ${NOMBRE} te cuenta el día en un momento.`,
+    `{F}. Aquí ${NOMBRE}: lo que pasa, ligerito y al grano.`,
+    `¡Hey! Hoy es {F}. Esto es ${NOMBRE}, para enterarte sin esfuerzo.`,
+    `{F}. ${NOMBRE} en marcha. El día, fácil y sin dramas.`,
+    `¡Buenas! {F}. En ${NOMBRE}, la actualidad con una sonrisa.`
   ],
   ironico:[
     `Buenos días, si es que lo son. {F}. Esto es ${NOMBRE}: las noticias de hoy, con el ruido retirado y algo de mala leche.`,
     `Otra vuelta al sol. {F}. ${NOMBRE} al habla, con lo que pasó y un par de cejas levantadas.`,
     `Buenas. {F}. Aquí ${NOMBRE}: la actualidad, servida con una sonrisa de medio lado.`,
-    `{F}. ${NOMBRE}, tu dosis diaria de realidad con guarnición de ironía.`
-  ,`{F}. Hoy también hubo noticias. ${NOMBRE} las cuenta, sin anestesia.`,
-`${NOMBRE}. {F}. Sin artificios: lo que pasó y algo de ironía.`
-]};
+    `{F}. ${NOMBRE}, tu dosis diaria de realidad con guarnición de ironía.`,
+    `Un día más, cómo no. {F}. Esto es ${NOMBRE}: el mundo, resumido y con retintín.`,
+    `{F}. Aquí ${NOMBRE}. Hoy el planeta ha vuelto a hacer de las suyas; te lo cuento.`,
+    `Buenos días, en teoría. {F}. ${NOMBRE} te pone al día, con su puntito.`,
+    `{F}. Bienvenida a ${NOMBRE}: las noticias, sin postureo y con una ceja arriba.`
+  ]
+};
 const CIERRES = {
   serio:[
     "Esto ha sido todo. Buenos días.",
     "Hasta aquí la información del día. Gracias por su atención.",
-    "Cerramos el informativo. Que tenga un buen día."
+    "Cerramos el informativo. Que tenga un buen día.",
+    "Y con esto terminamos. Hasta mañana.",
+    "Fin del informativo. Le esperamos mañana.",
+    "Hemos terminado por hoy. Que vaya bien la jornada."
   ],
   calmado:[
     "Y hasta aquí, sin agobios. Mañana habrá más. Cuídate.",
     "Eso es todo por hoy. Tómatelo con calma y nos escuchamos mañana.",
-    "Fin del repaso. Ya estás al día; lo demás puede esperar. Buen día."
+    "Fin del repaso. Ya estás al día; lo demás puede esperar. Buen día.",
+    "Hasta aquí. Respira hondo y disfruta del día. Mañana más.",
+    "Cerramos con calma. Nos escuchamos mañana, sin prisa.",
+    "Ya estás al corriente. Cuídate y hasta mañana."
   ],
   analitico:[
     "Hasta aquí las claves de hoy. Mañana veremos cómo evoluciona. Buen día.",
     "Eso es lo importante y su porqué. Nos escuchamos mañana.",
-    "Cerramos. Con esto tienes el mapa del día. Hasta mañana."
+    "Cerramos. Con esto tienes el mapa del día. Hasta mañana.",
+    "Hasta aquí el análisis de hoy. Seguiremos la pista a lo que queda abierto.",
+    "Con esto ya tienes el contexto. Mañana, lo que venga. Buen día.",
+    "Fin. Te dejo con los datos y sus porqués. Hasta mañana."
   ],
   ligero:[
     "¡Y ya está! Sin dramas. Mañana más. ¡Que vaya bien!",
     "Eso es todo, fácil y rápido. Nos vemos mañana.",
-    "Fin. Ya puedes presumir de estar informada. ¡Hasta mañana!"
+    "Fin. Ya puedes presumir de estar informada. ¡Hasta mañana!",
+    "¡Listo! Día al día en un momento. ¡Hasta mañana!",
+    "Y hasta aquí, cortito y al pie. ¡Que vaya genial!",
+    "¡Hecho! Ya estás al tanto. Nos vemos mañana."
   ],
   ironico:[
     "Y eso es todo. El mundo girará igual lo escuches o no, pero ahora estás informada. Hasta mañana.",
     "Hasta aquí. Si mañana el mundo sigue en pie, te lo cuento. Descansa.",
     "Cerramos. Ya tienes munición para las conversaciones de hoy. Adiós.",
-    "Fin. La realidad seguirá ahí mañana, puntual y sin avisar. Hasta entonces."
-  ,
-"Esto fue todo. El universo sigue expandiéndose, tú ya estás al día.",
-"Eso es todo lo que importaba hoy. Lo demás es ruido. Buenas noches."
-]
+    "Fin. La realidad seguirá ahí mañana, puntual y sin avisar. Hasta entonces.",
+    "Y con esto te suelto. El caos seguirá; yo también, mañana. Cuídate.",
+    "Hasta aquí la función de hoy. Mañana, nuevo capítulo del culebrón. Adiós."
+  ]
 };
 
 function cap(s){ return s ? s.charAt(0).toUpperCase()+s.slice(1) : s; }
+const CONTINUA = [
+  "Seguimos un tema de días atrás:",
+  "Esto viene de lo que ya contamos:",
+  "Continúa una historia reciente:",
+  "Hay novedades sobre algo que ya sonó:",
+  "Volvemos sobre un asunto conocido:",
+  "Actualización de algo que ya venía de atrás:",
+  "Retomamos un tema de estos días:",
+];
 function generarGuion(){
   let items = NOTICIAS.filter(n => cfg.intereses.includes(n.tema));
   if(cfg.noAmargues) items = items.filter(n => n.tono!=="negativa" && !esSensible((n.titulo||"")+" "+(n.texto||"")));
+  // FEATURE 3: fuera las que ya salieron en días anteriores (anti-repetición)
+  if(cfg.workerUrl){
+    const frescas = items.filter(it => !esOtroDia(vistaDe(it)));
+    if(frescas.length >= 5) items = frescas;   // si quedaran muy pocas, no vaciar el informativo
+    // marcar continuidad: misma historia que ya sonó otro día, con novedades
+    items.forEach(it => { if(!it.cont && seguimientoDe(it)) it.cont = pick(CONTINUA); });
+  }
   items.sort((a,b)=>b.rel-a.rel);
   // selección con variedad: primero la mejor de cada tema, luego rellena por relevancia
   const porTema = {};
@@ -543,14 +642,14 @@ function generarGuion(){
 
   let sel;
   if(cfg.soloImportante){
-    sel = ronda1.slice(0,3);
+    sel = orden.slice(0,3);
   } else {
     const budget = cfg.dur * 150;            // ~150 palabras habladas por minuto
     sel=[]; let w=0;
     for(const it of orden){
       sel.push(it);
       w += (it.texto+" "+(it.ctx||"")).split(/\s+/).length;
-      if(sel.length >= 20 || w>=budget) break;
+      if(w>=budget) break;
     }
   }
   items = sel;
@@ -571,6 +670,9 @@ function generarGuion(){
   const dominante = Object.keys(cuenta).sort((a,b)=>cuenta[b]-cuenta[a])[0] || "neutra";
   let resumen = `El balance del día es mayormente ${TONO_LABEL[dominante].toLowerCase()}: ${cuenta.positiva} positivas, ${cuenta.neutra} neutras y ${cuenta.negativa} negativas.`;
   const cierre = pick(CIERRES[key]);
+
+  // FEATURE 3: registrar lo emitido hoy (solo noticias reales), para no repetirlo mañana
+  if(cfg.workerUrl){ items.forEach(registrarVista); guardarVistas(); }
 
   return { firma, items, resumen, cierre, cuenta };
 }
@@ -599,8 +701,15 @@ function render(){
     el.innerHTML = html;
     const seg = { el, text, rate };
     el.addEventListener("click", ()=>jumpTo(SEGMENTS.indexOf(seg)));
-    const histbox2 = el.querySelector(".histbox");
-    if(histbox2) histbox2.addEventListener("click", ev=>ev.stopPropagation());
+    const histbtn = el.querySelector(".histbtn"), histbox = el.querySelector(".histbox");
+    if(histbtn && histbox){
+      histbox.addEventListener("click", ev=>ev.stopPropagation());
+      histbtn.addEventListener("click", ev=>{
+        ev.stopPropagation();
+        const o = histbox.classList.toggle("open"); histbtn.classList.toggle("on", o);
+        if(o && !histbox.dataset.loaded && cfg.workerUrl) fetchHistoria(opts.fetchText, histbox, opts.fetchUrl);
+      });
+    }
     if(opts.askable){
       const ask=el.querySelector(".ask"), deep=el.querySelector(".deep");
       if(ask && deep){
@@ -608,9 +717,7 @@ function render(){
         ask.addEventListener("click", ev=>{
           ev.stopPropagation();
           const o=deep.classList.toggle("open"); ask.classList.toggle("on",o);
-          if(o && !opts.extra && !deep.dataset.loaded && cfg.workerUrl) fetchExplica(opts.fetchText, deep);
-          const hbox=el.querySelector(".histbox");
-          if(hbox){ hbox.classList.toggle("open",o); if(o && !hbox.dataset.loaded && cfg.workerUrl) fetchHistoria(opts.fetchText, hbox); }
+          if(o && !opts.extra && !deep.dataset.loaded && cfg.workerUrl) fetchExplica(opts.fetchText, deep, opts.fetchUrl);
         });
       }
     }
@@ -638,11 +745,11 @@ function render(){
           <button class="caret" aria-label="Colapsar tema">${ICON_CARET}</button></div>
           <div class="gitems"></div>`;
       gitems = grupoActual.querySelector(".gitems");
-      grupoActual.querySelector(".ghead").addEventListener("click", function(){ this.closest(".temagrupo").classList.toggle("collapsed"); });
+      grupoActual.querySelector(".ghead").addEventListener("click", ()=> grupoActual.classList.toggle("collapsed"));
       script.appendChild(grupoActual);
     }
     const conn = i===0 ? "" : conns[(i-1+offC) % conns.length];
-    const cuerpo = it.iaTexto || it.texto;
+    const cuerpo = limpiarInicio(it.iaTexto || it.texto);
     const expl = (cfg.explicaAuto && it.iaExplica) ? it.iaExplica : "";
     const spoken = `${conn? conn+" ":""}${it.cont? it.cont+" ":""}${cuerpo}${it.ctx? " "+it.ctx : ""}${expl? " "+expl : ""}`;
     const askable = !!(it.extra || cfg.workerUrl);
@@ -654,18 +761,15 @@ function render(){
     let link = "";
     if(it.url){
       link = ` <a class="srclink" href="${it.url}" target="_blank" rel="noopener noreferrer external">Leer la noticia</a>`;
+      if(ES_IOS) link += ` <a class="srclink alt" href="${it.url}" target="_blank" rel="noopener external" data-lector="1">Vista lector</a>`;
     }
     if(fuentesTxt||link) html += `<div class="src">${fuentesTxt}${link}</div>`;
-    // acciones al final, juntas: Contexto (?) e Historia
-    if(askable){
-      html += `<div class="acts">`;
-      html += `<button class="actbtn ask" type="button">Contexto</button>`;
-      html += `</div>`;
-    }
-    if(it.extra) html += `<div class="deep open">${it.extra}<button class="hear" type="button">${ICON_HEAR}Escuchar</button></div>`;
-    else if(expl) html += `<div class="deep open" data-loaded="1">${expl}<button class="hear" type="button">${ICON_HEAR}Escuchar</button></div>`;
-    else if(askable) html += `<div class="deep"><span class="cargando">Pulsa "Contexto" y te lo explican en breve.</span></div>`;
-mk(html, spoken, tasaPara(it), {askable, extra:it.extra||expl, fetchText:(it.titulo?it.titulo+". ":"")+(it.descBruta||it.texto)}, gitems);
+    // una sola acción al final: Contexto
+    if(askable) html += `<div class="acts"><button class="actbtn ask" type="button">Contexto</button></div>`;
+    if(it.extra) html += `<div class="deep open"><span class="lbl">Contexto</span>${it.extra}<button class="hear" type="button">${ICON_HEAR}Escuchar</button></div>`;
+    else if(expl) html += `<div class="deep open" data-loaded="1"><span class="lbl">Contexto</span>${expl}<button class="hear" type="button">${ICON_HEAR}Escuchar</button></div>`;
+    else if(askable) html += `<div class="deep"><span class="lbl">Contexto</span><span class="cargando">Pulsa "Contexto" y te lo explican en breve.</span></div>`;
+    mk(html, spoken, tasaPara(it), {askable, extra:it.extra||expl, fetchText:(it.titulo?it.titulo+". ":"")+(it.descBruta||it.texto), fetchUrl:it.url}, gitems);
   });
 
   mk(`<div class="head"><span class="marker">Cierre</span></div><div class="body">${g.cierre}</div>`,
@@ -711,12 +815,7 @@ function mapItem(r){
   if(!titulo || esJunk(titulo)) return null;             // fuera sorteos, directos, etc.
   let desc = (r.texto || "");
   if(desc.toLowerCase().startsWith(tituloRaw.toLowerCase().slice(0,20))) desc = desc.slice(tituloRaw.length);
-  desc = desc.replace(/^[\s…\.·|–-]+/,"").trim();
-  // Strip RSS artifacts from aggregators
-  desc = desc.replace(/Contrastado en [^.]+[.]/gi,"").trim();
-  desc = desc.replace(/Leer la noticia[^<]*/gi,"").trim();
-  desc = desc.replace(/Vista lector/gi,"").trim();
-  desc = desc.replace(/ {2,}/g," ").trim();
+  desc = desc.replace(/^[.\s|·–-]+/,"").trim();
   const resumen = limpiarResumen(desc);
   const textoLimpio = resumen ? `${titulo}. ${resumen}` : `${titulo}.`;
   return {
@@ -731,49 +830,57 @@ function mapItem(r){
     url: r.url || ""
   };
 }
-function limpiarIATexto(t){ if(!t) return t; const PR=[/^(lo cierto (no |)es que[^,]*,?\s*)/i,/^(en realidad[^,]*,?\s*)/i,/^(la realidad es que[^,]*,?\s*)/i,/^(lo cierto no es eso[^,]*,?\s*)/i,/^(sin embargo[^,]*,?\s*)/i]; let s=t.trim(); for(const re of PR){ s=s.replace(re,""); } return s.charAt(0).toUpperCase()+s.slice(1); }
 /* ====== uso de IA: contador estimado (el real está en Cloudflare) ====== */
 function hoyStr(){ return new Date().toISOString().slice(0,10); }
 function neuronas(){ const u = store.get("loesencial_ia_v2", {fecha:hoyStr(), c:0}); if(u.fecha!==hoyStr()){ u.fecha=hoyStr(); u.c=0; } return u; }
 function contarIA(llamadas){ if(!llamadas) return; const u=neuronas(); u.c=(u.c||0)+llamadas; store.set("loesencial_ia_v2", u); pintarNeuronas(); }
 function pintarNeuronas(){ const el=document.querySelector("#neuronas"); if(el){ const u=neuronas(); el.textContent = u.c ? `${u.c} ${u.c===1?"consulta":"consultas"} de IA hoy desde esta app.` : "Sin uso de IA todavía hoy."; } }
 
-async function fetchExplica(texto, deepEl){
+function pintarDeep(deepEl, txt){
+  deepEl.dataset.loaded = "1";
+  deepEl.innerHTML = `<span class="lbl">Contexto</span>${txt}<button class="hear" type="button">${ICON_HEAR}Escuchar</button>`;
+  deepEl.querySelector(".hear").addEventListener("click", ev=>{ ev.stopPropagation(); speakAside(txt); });
+}
+async function fetchExplica(texto, deepEl, artUrl){
   if(deepEl.dataset.loaded) return;
-  deepEl.innerHTML = `<span class="cargando">Pensando…</span>`;
+  const cached = cacheGet(artUrl);
+  if(cached && cached.explica){ pintarDeep(deepEl, cached.explica); return; }   // FEATURE 2
+  deepEl.innerHTML = `<span class="lbl">Contexto</span><span class="cargando">Pensando…</span>`;
   try{
     const sep = cfg.workerUrl.includes("?") ? "&" : "?";
-    const uExpl = cfg.workerUrl + sep + "explica=" + encodeURIComponent((texto||"").slice(0,420)) + "&tono=" + encodeURIComponent(cfg.tono);
-    const uHist = cfg.workerUrl + sep + "historia=" + encodeURIComponent((texto||"").slice(0,420)) + "&tono=" + encodeURIComponent(cfg.tono);
-    const [dExpl, dHist] = await Promise.all([
-      fetch(uExpl).then(r=>r.json()).catch(()=>({})),
-      fetch(uHist).then(r=>r.json()).catch(()=>({})),
-    ]);
-    const txtExpl = (dExpl.explica||"").trim();
-    const txtHist = (dHist.historia||"").trim();
-    const txt = [txtExpl, txtHist].filter(Boolean).join(" ");
-    if(!txt) throw new Error(" (respuesta vacía)");
-    contarIA(txtExpl ? 1 : 0);
-    contarIA(txtHist ? 1 : 0);
-    deepEl.dataset.loaded = "1";
-    deepEl.innerHTML = `${txt}<button class="hear" type="button">${ICON_HEAR}Escuchar</button>`;
-    deepEl.querySelector(".hear").addEventListener("click", ev=>{ ev.stopPropagation(); speakAside(txt); });
+    const u = cfg.workerUrl + sep + "explica=" + encodeURIComponent((texto||"").slice(0,420)) + "&tono=" + encodeURIComponent(cfg.tono) + (artUrl?"&url="+encodeURIComponent(artUrl):"");
+    const r = await fetch(u, { headers:{ "Accept":"application/json" } });
+    const d = await r.json();
+    const txt = (d.explica||"").trim();
+    if(!txt){
+      const motivo = d.error ? ` (${String(d.error).slice(0,90)})` : "";
+      throw new Error("vacío"+motivo);
+    }
+    contarIA(1); cacheSet(artUrl,"explica",txt);
+    pintarDeep(deepEl, txt);
   }catch(e){
-    deepEl.innerHTML = `<span class="cargando">No se pudo generar${String(e.message).startsWith(" ")?e.message:""}.</span>`;
+    deepEl.innerHTML = `<span class="lbl">Contexto</span><span class="cargando">No se pudo generar${String(e.message).startsWith("vacío")?String(e.message).slice(5):""}.</span>`;
   }
 }
 
-async function fetchHistoria(texto, boxEl){
-  if(boxEl.dataset.loaded) return;  try{
-    const sep = cfg.workerUrl.includes("?") ? "&" : "?";
-    const u = cfg.workerUrl + sep + "historia=" + encodeURIComponent((texto||"").slice(0,420)) + "&tono=" + encodeURIComponent(cfg.tono);
-    const d = await (await fetch(u, { headers:{ "Accept":"application/json" } })).json();
-    const txt = (d.historia||"").trim();
-    if(!txt){ const m=d.error?` (${String(d.error).slice(0,90)})`:""; throw new Error("vacío"+m); }
-    contarIA(1);
+async function fetchHistoria(texto, boxEl, artUrl){
+  if(boxEl.dataset.loaded) return;
+  const cached = cacheGet(artUrl);
+  const pinta = (txt)=>{
     boxEl.dataset.loaded = "1";
     boxEl.innerHTML = `<span class="lbl">Historia</span>${txt}<button class="hear" type="button">${ICON_HEAR}Escuchar</button>`;
     boxEl.querySelector(".hear").addEventListener("click", ev=>{ ev.stopPropagation(); speakAside(txt); });
+  };
+  if(cached && cached.historia){ pinta(cached.historia); return; }   // FEATURE 2
+  boxEl.innerHTML = `<span class="lbl">Historia</span><span class="cargando">Buscando el trasfondo…</span>`;
+  try{
+    const sep = cfg.workerUrl.includes("?") ? "&" : "?";
+    const u = cfg.workerUrl + sep + "historia=" + encodeURIComponent((texto||"").slice(0,420)) + "&tono=" + encodeURIComponent(cfg.tono) + (artUrl?"&url="+encodeURIComponent(artUrl):"");
+    const d = await (await fetch(u, { headers:{ "Accept":"application/json" } })).json();
+    const txt = (d.historia||"").trim();
+    if(!txt){ const m=d.error?` (${String(d.error).slice(0,90)})`:""; throw new Error("vacío"+m); }
+    contarIA(1); cacheSet(artUrl,"historia",txt);
+    pinta(txt);
   }catch(e){
     boxEl.innerHTML = `<span class="lbl">Historia</span><span class="cargando">No se pudo generar${String(e.message).startsWith("vacío")?String(e.message).slice(5):""}.</span>`;
   }
@@ -792,20 +899,24 @@ async function mejorarSeleccion(items){
   try{
     await Promise.all(pend.map(async it=>{
       const fuente = (it.titulo||"") + ". " + (it.descBruta||"");
+      const urlPar = it.url ? "&url=" + encodeURIComponent(it.url) : "";
+      const cached = cacheGet(it.url);
       if(!it.iaTexto && !it.iaFail){
-        try{
-          const u = cfg.workerUrl + sep + "resume=" + encodeURIComponent(fuente.slice(0,500)) + "&tono=" + encodeURIComponent(cfg.tono) + (it.url ? "&url=" + encodeURIComponent(it.url) : "");
+        if(cached && cached.resume){ it.iaTexto = cached.resume; cambios=true; }   // FEATURE 2: del día
+        else try{
+          const u = cfg.workerUrl + sep + "resume=" + encodeURIComponent(fuente.slice(0,500)) + "&tono=" + encodeURIComponent(cfg.tono) + urlPar;
           const d = await (await fetch(u, { headers:{ "Accept":"application/json" } })).json();
-          const t = limpiarIATexto((d.texto||"").trim());
-              if(t){ it.iaTexto = t; contarIA(1); cambios=true; } else it.iaFail = true;
+          const t = (d.texto||"").trim();
+          if(t){ it.iaTexto = t; cacheSet(it.url,"resume",t); contarIA(1); cambios=true; } else it.iaFail = true;
         }catch(e){ it.iaFail = true; }
       }
       if(cfg.explicaAuto && !it.iaExplica && !it.iaExplicaFail){
-        try{
-          const u = cfg.workerUrl + sep + "explica=" + encodeURIComponent(fuente.slice(0,420)) + "&tono=" + encodeURIComponent(cfg.tono);
+        if(cached && cached.explica){ it.iaExplica = cached.explica; cambios=true; }
+        else try{
+          const u = cfg.workerUrl + sep + "explica=" + encodeURIComponent(fuente.slice(0,420)) + "&tono=" + encodeURIComponent(cfg.tono) + urlPar;
           const d = await (await fetch(u, { headers:{ "Accept":"application/json" } })).json();
           const t = (d.explica||"").trim();
-          if(t){ it.iaExplica = t; contarIA(1); cambios=true; } else it.iaExplicaFail = true;
+          if(t){ it.iaExplica = t; cacheSet(it.url,"explica",t); contarIA(1); cambios=true; } else it.iaExplicaFail = true;
         }catch(e){ it.iaExplicaFail = true; }
       }
     }));
@@ -817,7 +928,7 @@ async function mejorarSeleccion(items){
 function urlNoticias(){
   if(!cfg.workerUrl) return "";
   const sep = cfg.workerUrl.includes("?") ? "&" : "?";
-  const p = ["n=20"];
+  const p = [];
   if(cfg.fuentesSel && cfg.fuentesSel.length) p.push("fuentes="+cfg.fuentesSel.join(","));
   if(cfg.busquedas && cfg.busquedas.length) p.push("intereses="+cfg.busquedas.join(","));
   if(cfg.terminos && cfg.terminos.length) p.push("terminos="+cfg.terminos.map(encodeURIComponent).join(","));
@@ -863,8 +974,10 @@ function ensureAudio(){
 }
 function aplicarVel(){
   if(!iaAudio) return;
+  const r = Math.min(1.6, Math.max(0.6, cfg.speed||1));
   try{ iaAudio.preservesPitch=true; iaAudio.mozPreservesPitch=true; iaAudio.webkitPreservesPitch=true; }catch(e){}
-  iaAudio.playbackRate = Math.min(1.6, Math.max(0.6, cfg.speed||1));
+  try{ iaAudio.defaultPlaybackRate = r; }catch(e){}
+  try{ iaAudio.playbackRate = r; }catch(e){}
 }
 function trocearTTS(txt){
   const out=[];
@@ -898,14 +1011,18 @@ async function playSegIA(myGen){
   if(iaPos>=iaSegs.length){ stop(); return; }
   const s = iaSegs[iaPos];
   if(s.seg!==idx){ idx=s.seg; setLive(idx); }
+  setCaption(s.text);
   try{
     const src = await ttsSrc(s.text);
     if(myGen!==gen || !playing) return;
     iaFails = 0;
+    aplicarVel();
     iaAudio.src = src;
     aplicarVel();
+    iaAudio.onloadedmetadata = ()=> aplicarVel();
     iaAudio.onended = ()=>{ if(myGen!==gen || !playing) return; iaPos++; playSegIA(myGen); };
     await iaAudio.play();
+    aplicarVel();
     if(iaSegs[iaPos+1]) ttsSrc(iaSegs[iaPos+1].text).catch(()=>{});   // adelanta el siguiente
   }catch(e){
     if(myGen!==gen) return;
@@ -933,19 +1050,15 @@ async function playSegIA(myGen){
 function elegirVozPorDefecto(){
   const es = voices.filter(v=>v.lang && v.lang.toLowerCase().startsWith("es"));
   const pool = es.length ? es : voices;
-  return pool.find(v=>/monica|paulina|m[oó]nica/i.test(v.name))
+  return pool.find(v=>/enhanced|mejorad|premium|siri|natural|neural|google/i.test(v.name))
       || pool.find(v=>v.lang==="es-ES") || pool[0] || null;
 }
 function cargarVoces(){
   voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-  if(!voices.length) return;
   voz = (cfg.voiceURI && voices.find(v=>v.voiceURI===cfg.voiceURI)) || elegirVozPorDefecto();
   poblarSelectorVoces();
 }
-if(window.speechSynthesis){ speechSynthesis.addEventListener('voiceschanged', cargarVoces); cargarVoces();
-  // iOS Safari: voiceschanged may not fire; poll as fallback
-  if(!voices.length){ let _t=0; const _iv=setInterval(()=>{ cargarVoces(); if(voices.length||++_t>20) clearInterval(_iv); },200); }
-}
+if(window.speechSynthesis){ cargarVoces(); speechSynthesis.onvoiceschanged = cargarVoces; }
 
 function setLive(i){
   SEGMENTS.forEach((s,k)=>{
@@ -967,6 +1080,13 @@ function construirCola(){
   });
 }
 
+// FEATURE 5: subtítulo con la frase que se está leyendo
+function setCaption(txt){
+  const el = $("#caption"); if(!el) return;
+  if(cfg.subtitulos && txt){ el.textContent = txt; el.hidden = false; }
+  else { el.textContent = ""; el.hidden = true; }
+}
+
 function uiPlaying(on){
   document.body.classList.toggle("playing", on);
   $("#play").classList.toggle("paused", !on);
@@ -986,6 +1106,7 @@ function speakNext(myGen){
   if(qi>=queue.length){ stop(); return; }
   const chunk = queue[qi];
   if(chunk.seg!==idx){ idx=chunk.seg; setLive(idx); }
+  setCaption(chunk.text);
   const u = new SpeechSynthesisUtterance(chunk.text);
   if(voz){ u.voice=voz; u.lang=voz.lang||"es-ES"; } else u.lang="es-ES";
   u.rate = clampRate(chunk.rate*(cfg.speed||1));
@@ -1020,14 +1141,14 @@ function stop(){
   gen++; playing=false; qi=0; idx=-1; iaPos=0;
   pararIA();
   if(window.speechSynthesis) speechSynthesis.cancel();
-  setLive(-1); uiPlaying(false);
+  setLive(-1); uiPlaying(false); setCaption("");
   if($("#nowTitle").textContent!=="Informativo listo") $("#nowTitle").textContent="Informativo listo";
 }
 function jumpTo(i){
   if(i<0 || !playing) return;          // no arranca solo; solo salta si ya está sonando
   if(usandoIA()){
     if(!iaSegs.length) construirColaIA();
-    pararIA(); iaPos=iaSegs.findIndex(s=>s.seg===i); if(iaPos<0) iaPos=0; const myGen=++gen; playSegIA(myGen); return;
+    pararIA(); iaPos=i; const myGen=++gen; playSegIA(myGen); return;
   }
   if(!queue.length) construirCola();
   const pos = queue.findIndex(c=>c.seg===i);
@@ -1083,20 +1204,6 @@ aplicarDev();
   if(off) off.onclick=()=>{ cfg.dev=false; save(); aplicarDev(); };
 }
 
-/* ====== forzar actualización ====== */
-{
-  const btn=$("#forceUpdate");
-  if(btn) btn.onclick=async()=>{
-    if(navigator.serviceWorker){
-      const regs=await navigator.serviceWorker.getRegistrations();
-      for(const r of regs) await r.unregister();
-    }
-    const keys=await caches.keys();
-    for(const k of keys) await caches.delete(k);
-    location.reload(true);
-  };
-}
-
 $("#play").innerHTML=ICON_PLAY; $("#gear").innerHTML=ICON_SETTINGS; $("#sheetClose").innerHTML=ICON_CLOSE;
 
 const durSel=$("#dur"); durSel.value=cfg.dur;
@@ -1144,12 +1251,12 @@ function poblarSelectorVoces(){
     if(voz && v.voiceURI===voz.voiceURI) o.selected=true; sel.appendChild(o); });
 }
 { const sel=$("#voiceSel"); if(sel) sel.onchange=()=>{ cfg.voiceURI=sel.value; voz=voices.find(v=>v.voiceURI===cfg.voiceURI)||voz; save(); }; }
-{ const vs=$("#vozSel"); if(vs){ if(!/^es-/.test(cfg.vozIA||"")){ cfg.vozIA="es-ES-ElviraNeural"; save(); } vs.value=cfg.vozIA; vs.onchange=()=>{ cfg.vozIA=vs.value; iaB64={}; iaSegs=[]; iaPos=0; queue=[]; qi=0; save(); }; } }
+{ const vs=$("#vozSel"); if(vs){ if(!/^es-/.test(cfg.vozIA||"")){ cfg.vozIA="es-ES-ElviraNeural"; save(); } vs.value=cfg.vozIA; vs.onchange=()=>{ cfg.vozIA=vs.value; iaB64={}; iaSegs=[]; iaPos=0; save(); }; } }
 poblarSelectorVoces();
 
 const speed=$("#speed"), speedVal=$("#speedVal");
 speed.value=cfg.speed; speedVal.textContent=(+cfg.speed).toFixed(2)+"×";
-speed.oninput=speed.onchange=()=>{ cfg.speed=+speed.value; speedVal.textContent=cfg.speed.toFixed(2)+"×"; if(iaAudio) aplicarVel(); save(); };
+speed.oninput=()=>{ cfg.speed=+speed.value; speedVal.textContent=cfg.speed.toFixed(2)+"×"; if(iaAudio) aplicarVel(); save(); };
 
 const workerInput=$("#workerUrl"); workerInput.value=cfg.workerUrl||"";
 function aplicarWorker(){ cfg.workerUrl=workerInput.value.trim(); save(); cargarNoticias(); comprobarVersion(); cargarCatalogo(); }
