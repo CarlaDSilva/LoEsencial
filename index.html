@@ -87,6 +87,7 @@
   .ask{margin-left:auto; width:26px; height:26px; flex:0 0 auto; border-radius:50%; border:1px solid var(--line); background:transparent; color:var(--muted); font-family:var(--serif); font-weight:700; font-size:15px; line-height:1; cursor:pointer;}
   .ask.on{border-color:var(--accent); color:var(--accent);}
   .seg .body{font-size:19px;}
+  .seg .body .titular{font-weight:800; color:var(--accent);}
   .seg.special .body{font-family:var(--sans); font-weight:500; font-size:17.5px;}
   .seg .ctx{font-size:16px; color:var(--muted); font-style:italic; margin-top:8px;}
   .seg .src{font-family:var(--sans); font-size:11.5px; letter-spacing:.03em; color:var(--muted); margin-top:10px;}
@@ -346,7 +347,7 @@
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "14";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "15";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -739,29 +740,30 @@ function render(){
 
   const conns = (cfg.tono==="ironico" ? CONNECTORS_IRONIA : CONNECTORS).slice(1);
   const offC = (Math.random()*conns.length)|0;
-  let grupoActual=null, gitems=null, temaAnt=null;
+  let gitems=null, temaAnt=null;
   g.items.forEach((it,i)=>{
     if(it.tema!==temaAnt){
       temaAnt=it.tema;
-      grupoActual = document.createElement("div"); grupoActual.className="temagrupo";
+      const grupo = document.createElement("div"); grupo.className="temagrupo";   // const por iteración: cada encabezado colapsa SU grupo
       const n = g.items.filter(x=>x.tema===it.tema).length;
-      grupoActual.innerHTML = `<div class="ghead">
+      grupo.innerHTML = `<div class="ghead">
           <span class="marker">${TEMAS[it.tema]||it.tema}</span>
           <span class="gcount">${n} ${n===1?"noticia":"noticias"}</span>
           <button class="caret" aria-label="Colapsar tema">${ICON_CARET}</button></div>
           <div class="gitems"></div>`;
-      gitems = grupoActual.querySelector(".gitems");
-      grupoActual.querySelector(".ghead").addEventListener("click", ()=> grupoActual.classList.toggle("collapsed"));
-      script.appendChild(grupoActual);
+      gitems = grupo.querySelector(".gitems");
+      grupo.querySelector(".ghead").addEventListener("click", ()=> grupo.classList.toggle("collapsed"));
+      script.appendChild(grupo);
     }
     const conn = i===0 ? "" : conns[(i-1+offC) % conns.length];
     const cuerpo = limpiarInicio(it.iaTexto || it.texto);
+    const titular = it.iaTitular ? it.iaTitular.replace(/[.\s]+$/,"") : "";
     const expl = (cfg.explicaAuto && it.iaExplica) ? it.iaExplica : "";
-    const spoken = `${conn? conn+" ":""}${it.cont? it.cont+" ":""}${cuerpo}${it.ctx? " "+it.ctx : ""}${expl? " "+expl : ""}`;
+    const spoken = `${conn? conn+" ":""}${titular? titular+". ":""}${it.cont? it.cont+" ":""}${cuerpo}${it.ctx? " "+it.ctx : ""}${expl? " "+expl : ""}`;
     const askable = !!(it.extra || cfg.workerUrl);
     let html = `<div class="head">
         <span class="dot" style="background:${TONO_COLOR[it.tono]||"var(--neu)"}"></span></div>
-        <div class="body">${it.cont?`<i style="color:var(--muted)">${it.cont}</i> `:""}${cuerpo}</div>`;
+        <div class="body">${titular?`<strong class="titular">${titular}.</strong> `:""}${it.cont?`<i style="color:var(--muted)">${it.cont}</i> `:""}${cuerpo}</div>`;
     if(it.ctx) html += `<div class="ctx">${it.ctx}</div>`;
     const fuentesTxt = (it.fuentes&&it.fuentes.length) ? `Contrastado en ${listar(it.fuentes)}.` : "";
     let link = "";
@@ -910,12 +912,13 @@ async function mejorarSeleccion(items){
       const urlPar = it.url ? "&url=" + encodeURIComponent(it.url) : "";
       const cached = cacheGet(it.url);
       if(!it.iaTexto && !it.iaFail){
-        if(cached && cached.resume){ it.iaTexto = cached.resume; cambios=true; }   // FEATURE 2: del día
+        if(cached && cached.resume){ it.iaTexto = cached.resume; if(cached.titular) it.iaTitular = cached.titular; cambios=true; }   // FEATURE 2: del día
         else try{
           const u = cfg.workerUrl + sep + "resume=" + encodeURIComponent(fuente.slice(0,500)) + "&tono=" + encodeURIComponent(cfg.tono) + urlPar;
           const d = await (await fetch(u, { headers:{ "Accept":"application/json" } })).json();
           const t = (d.texto||"").trim();
-          if(t){ it.iaTexto = t; cacheSet(it.url,"resume",t); contarIA(1); cambios=true; } else it.iaFail = true;
+          const tit = (d.titular||"").trim();
+          if(t){ it.iaTexto = t; cacheSet(it.url,"resume",t); if(tit){ it.iaTitular = tit; cacheSet(it.url,"titular",tit); } contarIA(1); cambios=true; } else it.iaFail = true;
         }catch(e){ it.iaFail = true; }
       }
       if(cfg.explicaAuto && !it.iaExplica && !it.iaExplicaFail){

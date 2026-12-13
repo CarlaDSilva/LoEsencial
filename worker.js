@@ -15,7 +15,7 @@
  * Los feeds que fallen se ignoran solos, así que puedes probar URLs sin miedo.
  */
 
-const WORKER_VER = "14-creds";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
+const WORKER_VER = "15-titular";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
 
 const FEEDS = [
   { id:"bbc",            url: "https://feeds.bbci.co.uk/mundo/rss.xml",                                  tema: "internacional",  fuente: "BBC Mundo",        grupo: "Internacional" },
@@ -205,7 +205,7 @@ async function construir(sel) {
   let recientes = items.filter(i => i.ts >= limite);
   if (recientes.length < 8) recientes = items; // si hay pocas, relaja el filtro
 
-  // dedupe por título normalizado
+  // dedupe por título normalizado exacto
   const vistos = new Set(), unicos = [];
   for (const i of recientes) {
     const k = i.titulo.toLowerCase().replace(/[^a-záéíóúñü0-9 ]/g, "").slice(0, 60);
@@ -213,17 +213,41 @@ async function construir(sel) {
     vistos.add(k); unicos.push(i);
   }
 
+  // dedupe SEMÁNTICO: misma historia aunque el titular cambie entre periódicos.
+  // Se comparan las palabras clave (quitando vacías); si dos comparten muchas, es la misma noticia.
+  const STOP_DD = new Set("de la el los las un una unos unas y o a en con por para su sus al del lo le les se que como mas más este esta estos estas ante tras sobre entre hasta desde muy ya no si sí ha han hay son fue era tras durante quien también fue".split(" "));
+  const claves = (t) => {
+    const set = new Set();
+    (t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9ñ ]/g," ").split(/\s+/)
+      .forEach(w => { if (w.length > 4 && !STOP_DD.has(w)) set.add(w); });
+    return set;
+  };
+  const dedup = [];
+  for (const i of unicos) {
+    i._kw = claves(i.titulo + " " + (i.texto || ""));
+    let dup = false;
+    for (const j of dedup) {
+      let comunes = 0;
+      for (const w of i._kw) if (j._kw.has(w)) comunes++;
+      const menor = Math.min(i._kw.size, j._kw.size) || 1;
+      // misma historia si comparten >=5 palabras clave o más de la mitad de las de la noticia más corta
+      if (comunes >= 5 || comunes / menor >= 0.55) { dup = true; break; }
+    }
+    if (!dup) dedup.push(i);
+  }
+  const unicos2 = dedup;
+
   // relevancia: recencia (0–80) + algo de aleatoriedad suave para variar
   const ahora = Date.now();
-  unicos.forEach(i => {
+  unicos2.forEach(i => {
     const horas = (ahora - i.ts) / 3600000;
     i.rel = Math.max(5, Math.round(80 - horas * 1.5));
   });
-  unicos.sort((a, b) => b.rel - a.rel);
+  unicos2.sort((a, b) => b.rel - a.rel);
 
   return {
     generatedAt: new Date().toISOString(),
-    items: unicos.slice(0, MAX_ITEMS).map(i => ({
+    items: unicos2.slice(0, MAX_ITEMS).map(i => ({
       tema: i.tema, tono: i.tono, peso: i.peso, rel: i.rel,
       titulo: i.titulo, texto: i.texto, url: i.url,
       fuentes: [i.fuente], fecha: new Date(i.ts).toISOString(),
@@ -421,9 +445,20 @@ async function resumir(url) {
     const fuente = await fuenteParaIA(url, base);   // FEATURE 1: usa el artículo entero si se pudo leer
     const largo = fuente.length > 700;
     const out = await aiText(
-      "Eres el redactor de un informativo de radio en español. Te paso un titular (a veces clickbait, con intriga o a medias)" + (largo ? " y el texto del artículo." : " y su descripción.") + " Di el HECHO de forma completa y cerrada, en " + (largo ? "2 o 3 frases" : "1 o 2 frases") + ", " + estiloTono(tono) + ", recogiendo los datos clave (quién, qué, cifras) del texto. REGLAS ESTRICTAS: no empieces nunca con puntos suspensivos; no dejes preguntas ni incógnitas; prohibido usar 'en realidad', 'el problema es', 'lo que', 'pero resulta'; no insinúes, afirma. No inventes cifras ni nombres que no estén en el texto. Escribe directamente el texto para leer en voz alta, sin comillas.",
-      fuente, largo ? 230 : 170);
-    return jsonRes({ texto: out }, 86400);
+      "Eres el redactor de un informativo de radio en español, con lenguaje LLANO y cercano (como se lo contarías a un amigo), nada burocrático ni de nota de prensa. Te paso un titular" + (largo ? " y el texto del artículo." : " y su descripción.") +
+      " Devuelve EXACTAMENTE este formato, en dos líneas:\n" +
+      "TITULAR: <un titular propio de 3 a 6 palabras, directo, p. ej. 'Muere Pasqual Maragall'>\n" +
+      "RESUMEN: <" + (largo ? "2 o 3 frases" : "1 o 2 frases") + " " + estiloTono(tono) + ", contando lo esencial y lo más humano o destacable del hecho>\n" +
+      "REGLAS: lenguaje sencillo y concreto; si el artículo da un ejemplo concreto, incluye al menos uno (p. ej. no digas 'proponía medidas sencillas', di cuál); destaca lo más relevante o humano, no te quedes en lo institucional; no empieces con puntos suspensivos; no dejes preguntas ni incógnitas; prohibido 'en realidad', 'el problema es', 'pero resulta'; no inventes cifras, nombres ni ejemplos que no estén en el texto; nada de comillas alrededor del texto.",
+      fuente, largo ? 300 : 200);
+    // separar TITULAR / RESUMEN
+    let titular = "", texto = out;
+    const mt = out.match(/TITULAR:\s*(.+)/i);
+    const mr = out.match(/RESUMEN:\s*([\s\S]+)/i);
+    if (mt) titular = mt[1].split("\n")[0].replace(/^["'“”]|["'“”]$/g, "").trim();
+    if (mr) texto = mr[1].replace(/^["'“”]|["'“”]$/g, "").trim();
+    else texto = out.replace(/^TITULAR:.*$/im, "").trim();
+    return jsonRes({ titular, texto }, 86400);
   } catch (e) { return jsonRes({ texto: "", error: String(e) }); }
 }
 
