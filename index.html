@@ -32,9 +32,13 @@
   body{
     font-family:var(--serif); line-height:1.62; color:var(--text);
     background-color:var(--bg);
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
-    background-size:160px 160px;
-    background-blend-mode:overlay;
+    /* efecto papel de periódico: finas columnas verticales + renglones + grano de tinta */
+    background-image:
+      repeating-linear-gradient(90deg, rgba(70,48,34,0.045) 0 1px, transparent 1px 46px),
+      repeating-linear-gradient(0deg, rgba(70,48,34,0.028) 0 1px, transparent 1px 28px),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.68'/%3E%3C/svg%3E");
+    background-size:46px 100%, 100% 28px, 180px 180px;
+    background-blend-mode:multiply, multiply, overlay;
     padding:max(env(safe-area-inset-top),18px) 0 120px;
     -webkit-font-smoothing:antialiased;
   }
@@ -97,6 +101,8 @@
   .acts{display:flex; gap:8px; margin-top:11px;}
   .actbtn{font-family:var(--sans); font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); background:transparent; border:1px solid var(--line); border-radius:14px; padding:6px 14px; cursor:pointer;}
   .actbtn.on{border-color:var(--accent); color:var(--accent);}
+  /* el botón de contexto lleva también la clase .ask (hook de JS): anulamos el estilo circular antiguo */
+  .actbtn.ask{width:auto; height:auto; margin-left:0; border-radius:14px; flex:0 0 auto; font-family:var(--sans); font-size:11px; line-height:1.1;}
   .histbtn{font-family:var(--sans); font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); background:transparent; border:1px solid var(--line); border-radius:14px; padding:5px 12px; cursor:pointer;}
   .histbtn.on{border-color:var(--accent); color:var(--accent);}
   .histbox{margin-top:10px; padding:12px 14px; border-left:3px solid var(--muted); background:var(--surface2); font-size:16px; display:none;}
@@ -340,7 +346,7 @@
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "13";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "14";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -895,6 +901,8 @@ async function mejorarSeleccion(items){
   if(!pend.length) return;
   mejorando=true;
   let cambios=false;
+  const tituloPrev = $("#nowTitle") ? $("#nowTitle").textContent : "";
+  if(!playing && $("#nowTitle")) $("#nowTitle").textContent = "Resumiendo con IA…";
   const sep = cfg.workerUrl.includes("?") ? "&" : "?";
   try{
     await Promise.all(pend.map(async it=>{
@@ -922,6 +930,7 @@ async function mejorarSeleccion(items){
     }));
   }finally{
     mejorando=false;
+    if(!playing && $("#nowTitle") && $("#nowTitle").textContent==="Resumiendo con IA…") $("#nowTitle").textContent = tituloPrev || "Informativo listo";
     if(cambios) render();
   }
 }

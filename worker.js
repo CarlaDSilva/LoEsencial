@@ -15,7 +15,7 @@
  * Los feeds que fallen se ignoran solos, así que puedes probar URLs sin miedo.
  */
 
-const WORKER_VER = "12-articulo";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
+const WORKER_VER = "13-contexto";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
 
 const FEEDS = [
   { id:"bbc",            url: "https://feeds.bbci.co.uk/mundo/rss.xml",                                  tema: "internacional",  fuente: "BBC Mundo",        grupo: "Internacional" },
@@ -350,8 +350,8 @@ async function explicar(url) {
   try {
     const texto = await fuenteParaIA(url, base);
     const out = await aiText(
-      "Eres un periodista que NO repite el titular: lo explica con tus propias palabras, sencillo y concreto, " + estiloTono(tono) + ", sin inventar datos. Usa la información del artículo que te paso. Si es un conflicto, di brevemente quiénes están implicados. Responde en exactamente 2 frases cortas y claras, fáciles de entender a la primera. No empieces con 'La noticia'.",
-      "Explica en pocas palabras el contexto de esta noticia para alguien que no sigue la actualidad:\n\n" + texto, 150);
+      "Eres un divulgador. NO resumas ni repitas la noticia: tu trabajo es dar el CONTEXTO DE FONDO que ayuda a entenderla. Identifica el concepto, término o tema central de la noticia y explícalo en sí mismo, " + estiloTono(tono) + ": qué es, cómo se define, qué dice la ciencia o los expertos al respecto. Si en el texto se menciona un estudio, universidad, institución o autor concretos, nómbralos; si no aparecen, NO los inventes. Ejemplo del enfoque: si la noticia habla de narcisismo, explica qué es el narcisismo en psicología y qué se sabe de él, no lo que dice la noticia. Responde en 2 o 3 frases claras. No empieces con 'La noticia' ni 'El artículo'.",
+      "Tema central de esta noticia (da su contexto de fondo, no la resumas):\n\n" + texto, 200);
     return jsonRes({ explica: out }, 86400);
   } catch (e) { return jsonRes({ explica: "", error: String(e) }); }
 }
