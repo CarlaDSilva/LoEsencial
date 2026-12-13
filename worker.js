@@ -15,7 +15,7 @@
  * Los feeds que fallen se ignoran solos, así que puedes probar URLs sin miedo.
  */
 
-const WORKER_VER = "13-contexto";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
+const WORKER_VER = "14-creds";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
 
 const FEEDS = [
   { id:"bbc",            url: "https://feeds.bbci.co.uk/mundo/rss.xml",                                  tema: "internacional",  fuente: "BBC Mundo",        grupo: "Internacional" },
@@ -231,17 +231,21 @@ async function construir(sel) {
   };
 }
 
-/* ==== CREDENCIALES — NO se escriben aquí; se añaden como Variables/Secrets del Worker ====
- * En tu Worker → Settings → Variables and Secrets → Add:
- *   · CF_ACCOUNT_ID  (Text)   = tu Account ID            ┐ para los textos (resumen, explica, historia)
- *   · CF_AI_TOKEN    (Secret) = tu API Token de Workers AI ┘
- *   · AZURE_REGION   (Text)   = la región de tu recurso de voz (p. ej. westeurope)  ┐ para la voz neural
- *   · AZURE_KEY      (Secret) = la clave de tu recurso de voz de Azure              ┘
- *   Guarda y vuelve a desplegar.
+/* ==== CREDENCIALES ====
+ * Los valores NO secretos van aquí en el código (no dan acceso a nada sin el token):
+ *   · CODE_ACCOUNT_ID = tu Account ID (identificador, aparece en la URL del panel)
+ *   · CODE_AZURE_REGION = la región de tu recurso de voz de Azure
+ * Los SECRETOS se mantienen SOLO como Secret en el Worker (Settings → Variables and Secrets):
+ *   · CF_AI_TOKEN  (Secret) = tu API Token de Workers AI
+ *   · AZURE_KEY    (Secret) = la clave de tu recurso de voz de Azure
+ * Si algún día prefieres volver a usar variables, las de globalThis tienen prioridad.
  */
-const ACCOUNT_ID  = (typeof globalThis !== "undefined" && globalThis.CF_ACCOUNT_ID) || "";
+const CODE_ACCOUNT_ID  = "2dfe3326e95cc066071ed055f34db0ca";
+const CODE_AZURE_REGION = "northeurope";
+
+const ACCOUNT_ID  = (typeof globalThis !== "undefined" && globalThis.CF_ACCOUNT_ID) || CODE_ACCOUNT_ID;
 const API_TOKEN   = (typeof globalThis !== "undefined" && globalThis.CF_AI_TOKEN) || "";
-const AZURE_REGION = (typeof globalThis !== "undefined" && globalThis.AZURE_REGION) || "";
+const AZURE_REGION = (typeof globalThis !== "undefined" && globalThis.AZURE_REGION) || CODE_AZURE_REGION;
 const AZURE_KEY    = (typeof globalThis !== "undefined" && globalThis.AZURE_KEY) || "";
 
 async function aiText(system, user, maxTokens) {
