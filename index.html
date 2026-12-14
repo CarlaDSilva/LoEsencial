@@ -261,6 +261,12 @@
         <div class="sw on" data-flag="subtitulos"></div>
       </div>
 
+      <h2>Noticias</h2>
+      <div class="row" style="border:none;">
+        <div style="flex:1"><label>Renovar noticias</label><div class="hint" id="renovarEstado">Vuelve a buscar en todos los medios ahora mismo, sin esperar.</div></div>
+        <button id="renovarBtn" class="reloadbtn" type="button" style="flex:0 0 auto;">Renovar</button>
+      </div>
+
       <div class="devonly">
       <h2>Fuente de noticias</h2>
       <div class="vnote">Pega la URL de tu Worker de Cloudflare para recibir noticias reales. Si lo dejas vacío, se muestran ejemplos.</div>
@@ -369,7 +375,7 @@
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "22";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "23";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -1106,20 +1112,21 @@ async function mejorarSeleccion(items){
     if(cambios) render();
   }
 }
-function urlNoticias(){
+function urlNoticias(fresco){
   if(!cfg.workerUrl) return "";
   const sep = cfg.workerUrl.includes("?") ? "&" : "?";
   const p = [];
   if(cfg.fuentesSel && cfg.fuentesSel.length) p.push("fuentes="+cfg.fuentesSel.join(","));
   if(cfg.busquedas && cfg.busquedas.length) p.push("intereses="+cfg.busquedas.join(","));
   if(cfg.terminos && cfg.terminos.length) p.push("terminos="+cfg.terminos.map(encodeURIComponent).join(","));
+  if(fresco) p.push("fresco="+Date.now());   // URL distinta = el Worker no puede servir la copia guardada de hace 15 min
   return cfg.workerUrl + (p.length? sep+p.join("&") : "");
 }
-async function cargarNoticias(){
+async function cargarNoticias(fresco){
   if(!cfg.workerUrl){ NOTICIAS = DATA.slice(); render(); return; }
   $("#nowTitle").textContent = "Buscando noticias…";
   try{
-    const res = await fetch(urlNoticias(), { headers:{ "Accept":"application/json" } });
+    const res = await fetch(urlNoticias(fresco), { headers:{ "Accept":"application/json" } });
     if(!res.ok) throw new Error("HTTP "+res.status);
     const data = await res.json();
     const arr = Array.isArray(data) ? data : (data.items||[]);
@@ -1513,6 +1520,18 @@ const workerInput=$("#workerUrl"); workerInput.value=cfg.workerUrl||"";
 function aplicarWorker(){ cfg.workerUrl=workerInput.value.trim(); save(); cargarNoticias(); comprobarVersion(); cargarCatalogo(); }
 workerInput.onchange=aplicarWorker;
 $("#reloadNews").onclick=aplicarWorker;
+{
+  const b=$("#renovarBtn"), est=$("#renovarEstado");
+  if(b) b.onclick = async ()=>{
+    if(!cfg.workerUrl){ est.textContent="Falta la URL del Worker (modo dev)."; return; }
+    if(playing || idx>=0) stop();
+    reanudarKey=null; b.disabled=true; b.textContent="Buscando…"; est.textContent="Buscando en todos los medios…";
+    await cargarNoticias(true);
+    b.disabled=false; b.textContent="Renovar";
+    const h=new Date(); const hh=String(h.getHours()).padStart(2,"0")+":"+String(h.getMinutes()).padStart(2,"0");
+    est.textContent = /No se pudo/.test($("#nowTitle").textContent) ? "No se pudo renovar. Prueba en un momento." : "Renovadas a las "+hh+" · "+NOTICIAS.length+" noticias encontradas.";
+  };
+}
 
 async function comprobarVersion(){
   const el=$("#vermeta"); if(!el) return;
