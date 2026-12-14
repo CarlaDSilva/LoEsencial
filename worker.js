@@ -15,7 +15,7 @@
  * Los feeds que fallen se ignoran solos, así que puedes probar URLs sin miedo.
  */
 
-const WORKER_VER = "17-sin-relleno";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
+const WORKER_VER = "18-diag";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
 
 const FEEDS = [
   { id:"bbc",            url: "https://feeds.bbci.co.uk/mundo/rss.xml",                                  tema: "internacional",  fuente: "BBC Mundo",        grupo: "Internacional" },
@@ -487,6 +487,19 @@ async function handleRequest(request) {
     fuentes: FEEDS.map(f => ({ id:f.id, fuente:f.fuente, grupo:f.grupo, tema:f.tema })),
     intereses: Object.keys(INTERESES_PRESET).map(id => ({ id, label: INTERESES_PRESET[id].label })),
   });
+  if (url.searchParams.has("diag")) {                           // diagnóstico: cuántas noticias da cada feed
+    const pruebas = FEEDS.map(f => ({ id:f.id, fuente:f.fuente, tema:f.tema, url:f.url }));
+    Object.keys(INTERESES_PRESET).forEach(id => { const p=INTERESES_PRESET[id]; pruebas.push({ id:"int:"+id, fuente:p.label, tema:p.tema, url:gnewsUrl(p) }); });
+    const r = await Promise.allSettled(pruebas.map(async p => {
+      try {
+        const resp = await fetch(p.url, { headers:{ "User-Agent":"LoEsencial/1.0", "Accept":"application/rss+xml, application/xml, text/xml, */*" } });
+        const txt = resp.ok ? await resp.text() : "";
+        const n = (txt.match(/<(item|entry)[\s>]/gi) || []).length;
+        return { id:p.id, fuente:p.fuente, tema:p.tema, status:resp.status, items:n };
+      } catch (e) { return { id:p.id, fuente:p.fuente, tema:p.tema, status:"error", items:0, err:String(e).slice(0,60) }; }
+    }));
+    return jsonRes({ diag: r.map(x => x.value || x.reason) });
+  }
   if (url.searchParams.has("explica")) return explicar(url);   // IA: contexto
   if (url.searchParams.has("historia")) return historiar(url); // IA: trasfondo histórico
   if (url.searchParams.has("tts")) return voz(url);            // voz neural (Azure)
