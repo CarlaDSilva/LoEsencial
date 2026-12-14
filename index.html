@@ -280,6 +280,14 @@
       </div>
       <div id="terminosChips" class="chips"></div>
 
+      <h2>Lista negra</h2>
+      <div class="vnote">Lo que no quieres oír. Cualquier noticia que lo mencione queda fuera del informativo, p. ej. Bonoloto o Trump.</div>
+      <div class="row" style="border:none; gap:8px;">
+        <input type="text" id="negraInput" class="urlinput" placeholder="Palabra o nombre que no quieres oír" autocapitalize="sentences">
+        <button id="negraAdd" class="histbtn" type="button" style="flex:0 0 auto;">Vetar</button>
+      </div>
+      <div id="negraChips" class="chips"></div>
+
       <div class="devonly">
       <h2>Uso de IA</h2>
       <div class="vnote">Aquí solo cuento las consultas a la IA que hace esta app hoy. El consumo real de neuronas se ve en Cloudflare: menú lateral <b>AI</b> → <b>Workers AI</b> (no aparece en Workers &amp; Pages).</div>
@@ -348,7 +356,7 @@
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "18";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "19";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -441,6 +449,7 @@ const cfg = store.get("loesencial_cfg", {
   fuentesSel: null,           // null = todos los medios; si no, array de ids de FEEDS
   busquedas: ["argentina","galicia","vigo","morrazo","bueu","medioambiente","mujeres"],
   terminos: [],               // términos de búsqueda libres, p. ej. nombres propios
+  listaNegra: [],             // "no quiero oír sobre X"
   dev: false                  // modo desarrollador (toca el título de Ajustes 13 veces)
 });
 let CATALOGO = { fuentes: [], intereses: [] };
@@ -506,8 +515,8 @@ function mismaNoticia(a, b){
 function dedupe(lista){ const out=[]; for(const it of lista){ if(out.some(p=>mismaNoticia(p,it))) continue; out.push(it); } return out; }
 // reclasificación por contenido: cualquier noticia (de cualquier tema) que en realidad es deportiva.
 // Sin palabras ambiguas: "partido" (político), "Madrid", "Valencia", "Sevilla" (ciudades) NO cuentan solas.
-const DEPORTES_RE=/\b(f[uú]tbol|futbolista|gol(es|eador|azo)?|laliga|la liga|champions|europa league|conference league|premier league|libertadores|sudamericana|baloncesto|nba|acb|euroliga|tenis|tenista|roland garros|wimbledon|f[oó]rmula ?1|motogp|ciclismo|tour de francia|vuelta a espa[nñ]a|balonmano|atletismo|bernab[eé]u|camp nou|bal[aá]idos|real madrid|atl[eé]tico de madrid|bar[cç]a|fc barcelona|osasuna|real sociedad|athletic|villarreal|real betis|betis|sevilla fc|valencia cf|celta|deportivo de la coru[nñ]a|depor|boca juniors|river plate|racing club|san lorenzo|scaloni|selecci[oó]n (espa[nñ]ola|argentina) de|derbi|fichaje|fichajes|alineaci[oó]n|penalti|hat.?trick|jornada \d+|copa del rey|supercopa|mundial de clubes|bal[oó]n de oro|vin[ií]cius|mbapp[eé]|messi|cristiano ronaldo|lamine yamal|ancelotti|xabi alonso|simeone|flick|mourinho|nadal|alcaraz)\b/i;
-const DEPORTES_URL_RE=/(\/deportes?\/|\/sports?\/|\/futbol\/|\/deporte\/|marca\.com|\bas\.com|mundodeportivo|sport\.es|ole\.com\.ar|tycsports|espn\.)/i;
+const DEPORTES_RE=/\b(f[uú]tbol|futbolista|gol(es|eador|azo)?|laliga|la liga|champions|europa league|conference league|premier league|libertadores|sudamericana|baloncesto|nba|acb|euroliga|tenis|tenista|roland garros|wimbledon|f[oó]rmula ?1|motogp|ciclismo|tour de francia|vuelta a espa[nñ]a|balonmano|atletismo|bernab[eé]u|camp nou|bal[aá]idos|real madrid|atl[eé]tico de madrid|bar[cç]a|fc barcelona|osasuna|real sociedad|athletic|villarreal|real betis|betis|sevilla fc|valencia cf|celta|deportivo de la coru[nñ]a|depor|boca juniors|river plate|racing club|san lorenzo|scaloni|selecci[oó]n (espa[nñ]ola|argentina) de|derbi|fichaje|fichajes|alineaci[oó]n|penalti|hat.?trick|jornada \d+|rebotes|triple.?doble|nfl|super bowl|copa davis|var|pochettino|scaloni|thunder|raptors|celtics|lakers|warriors|knicks|bulls|spurs|mavericks|nuggets|bucks|76ers|clippers|suns|rockets|grizzlies|pelicans|timberwolves|cavaliers|pistons|pacers|hornets|wizards|hawks|blazers|\d{2,3}-\d{2,3} (a|ante) |copa del rey|supercopa|mundial de clubes|bal[oó]n de oro|vin[ií]cius|mbapp[eé]|messi|cristiano ronaldo|lamine yamal|ancelotti|xabi alonso|simeone|flick|mourinho|nadal|alcaraz)\b/i;
+const DEPORTES_URL_RE=/(\/deportes?(\/|-)|\/futbol|\/tenis\/|\/polo\/|\/basquet|\/baloncesto|\/nba\/|\/sports?\/|\/futbol\/|\/deporte\/|marca\.com|\bas\.com|mundodeportivo|sport\.es|ole\.com\.ar|tycsports|espn\.)/i;
 function esDeportiva(it){
   return DEPORTES_URL_RE.test(it.url||"") || DEPORTES_RE.test((it.titulo||"")+" "+(it.iaTitular||"")+" "+(it.texto||""));
 }
@@ -555,7 +564,7 @@ function guardarVistas(){ try{ store.set("loesencial_vistas", VISTAS); }catch(e)
 /* ====== generación del guion (reglas, sin IA) ====== */
 /* ====== limpieza y clasificación de noticias reales ====== */
 const JUNK_RE = /(en directo|en vivo|minuto a minuto|comprobar|euromill|loter[ií]a|sorteo|hor[oó]scopo|quiniela|primitiva|bonoloto|cup[oó]n|resultados del sorteo|c[oó]mo comprar)/i;
-const SENSIBLE_RE = /(violaci|violó|agresi[oó]n sexual|abuso|asesinat|descuartiz|pederast|maltrato|suicid|crimen|apuñal|pornograf)/i;
+const SENSIBLE_RE = /(violaci|violó|agresi[oó]n sexual|abus|asesinat|descuartiz|pederast|maltrato|suicid|crimen|apuñal|pornograf)/i;
 const NEG_RE = /(muert|fallec|asesin|viola|agresi|abuso|herid|v[ií]ctima|c[aá]rcel|prisi[oó]n|condena|senten|fiscal[ií]a|denuncia|dopaje|sanci[oó]n|crisis|guerra|ataqu|conflicto|incendio|accidente|desplaz|recesi[oó]n|despido|temporal|alerta|amenaza|tragedia|detenid|tirote)/i;
 const POS_RE = /(acuerdo|r[eé]cord|avance|mejora|premio|rescate|descubr|[eé]xito|crece|recuperaci|inaugura|hist[oó]rico|logro|soluci[oó]n|campe[oó]n|m[aá]ximos|estrena)/i;
 function clasificar(t){ const s=(t||"").toLowerCase(); if(NEG_RE.test(s)) return "negativa"; if(POS_RE.test(s)) return "positiva"; return "neutra"; }
@@ -759,7 +768,7 @@ function generarGuion(){
   // así el filtro respeta "deportes desactivado" aunque el feed la etiquetara como españa.
   NOTICIAS.forEach(n => { n.tema = temaEfectivo(n); });
   // segunda pasada de dedupe: ahora también con los titulares de la IA ("Fallece Pasqual Maragall" = "Pasqual Maragall se despide")
-  let items = dedupe(NOTICIAS.filter(n => cfg.intereses.includes(n.tema)));
+  let items = dedupe(NOTICIAS.filter(n => cfg.intereses.includes(n.tema) && !bloqueada(n)));
   if(cfg.noAmargues) items = items.filter(n => n.tono!=="negativa" && !esSensible((n.titulo||"")+" "+(n.texto||"")));
   // FEATURE 3: fuera las que ya salieron en días anteriores (anti-repetición)
   if(cfg.workerUrl){
@@ -840,15 +849,20 @@ function tasaPara(item){
   return item.peso==="heavy" ? base*0.9 : base*1.08;
 }
 
+let renderPendiente=false;
 function render(){
+  // si está sonando, no se redibuja (cortaría la locución); se hace al pausar o al terminar
+  if(playing){ renderPendiente=true; return; }
+  renderPendiente=false;
+  if(idx>=0 && SEGMENTS[idx]) reanudarKey = SEGMENTS[idx].key;   // recordar por dónde iba
   const g = generarGuion();
-  const script = $("#script"); script.innerHTML = ""; SEGMENTS = []; iaSegs = []; iaPos = 0;
+  const script = $("#script"); script.innerHTML = ""; SEGMENTS = []; iaSegs = []; iaPos = 0; queue = []; qi = 0;
 
   const mk = (html, text, rate, opts={}, container) => {
     const el = document.createElement("div");
     el.className = "seg" + (opts.special?" special":"");
     el.innerHTML = html;
-    const seg = { el, text, rate };
+    const seg = { el, text, rate, key: opts.key || ("pos"+SEGMENTS.length) };
     el.addEventListener("click", ()=>jumpTo(SEGMENTS.indexOf(seg)));
     const histbtn = el.querySelector(".histbtn"), histbox = el.querySelector(".histbox");
     if(histbtn && histbox){
@@ -919,7 +933,7 @@ function render(){
     if(it.extra) html += `<div class="deep open"><span class="lbl">Contexto</span>${it.extra}<button class="hear" type="button">${ICON_HEAR}Escuchar</button></div>`;
     else if(expl) html += `<div class="deep open" data-loaded="1"><span class="lbl">Contexto</span>${expl}<button class="hear" type="button">${ICON_HEAR}Escuchar</button></div>`;
     else if(askable) html += `<div class="deep"><span class="lbl">Contexto</span><span class="cargando">Pulsa "Contexto" y te lo explican en breve.</span></div>`;
-    mk(html, spoken, tasaPara(it), {askable, extra:it.extra||expl, fetchText:(it.titulo?it.titulo+". ":"")+(it.descBruta||it.texto), fetchUrl:it.url}, gitems);
+    mk(html, spoken, tasaPara(it), {askable, key:it.id, extra:it.extra||expl, fetchText:(it.titulo?it.titulo+". ":"")+(it.descBruta||it.texto), fetchUrl:it.url}, gitems);
   });
 
   mk(`<div class="head"><span class="marker">Cierre</span></div><div class="body">${g.cierre}</div>`,
@@ -1109,7 +1123,19 @@ async function cargarNoticias(){
 }
 
 /* ====== voz (Web Speech) — con guarda de generación para evitar bucles ====== */
+if(!Array.isArray(cfg.listaNegra)) cfg.listaNegra = [];
+// migración única v19: si tenía una selección de medios guardada, añadir los medios locales nuevos
+try{ if(Array.isArray(cfg.fuentesSel) && !localStorage.getItem("loesencial_mig_locales19")){
+  ["faro","faro-morrazo","lavoz","diariopo","atlantico","nyt"].forEach(id=>{ if(!cfg.fuentesSel.includes(id)) cfg.fuentesSel.push(id); });
+  localStorage.setItem("loesencial_mig_locales19","1"); store.set("loesencial_cfg", cfg);
+} }catch(e){}
+function bloqueada(it){
+  if(!cfg.listaNegra.length) return false;
+  const txt = " "+normTitulo((it.titulo||"")+" "+(it.iaTitular||"")+" "+(it.texto||"")+" "+(it.iaTexto||""))+" ";
+  return cfg.listaNegra.some(t=>{ const n=normTitulo(t); return n && txt.includes(" "+n); });
+}
 let voices=[], voz=null, idx=-1, queue=[], qi=0, playing=false, gen=0;
+let reanudarKey=null, reanudarT=0;   // dónde retomar tras pausa (clave del segmento + segundo del audio)
 
 /* ====== voz neural (IA): audio MP3 reproducido con <audio> para conservar el tono al cambiar velocidad ====== */
 let iaAudio=null, iaB64={}, iaSegs=[], iaPos=0, iaFails=0;
@@ -1146,6 +1172,7 @@ function construirColaIA(){
   iaSegs = [];
   SEGMENTS.forEach((s,si)=>{ trocearTTS(s.text).forEach(t=> iaSegs.push({seg:si, text:t})); });
 }
+function segDeClave(){ if(reanudarKey==null) return -1; return SEGMENTS.findIndex(s=>s.key===reanudarKey); }
 function pararIA(){ try{ if(iaAudio){ iaAudio.onended=null; iaAudio.pause(); } }catch(e){} }
 async function ttsSrc(text){
   if(iaB64[text]) return iaB64[text];
@@ -1170,6 +1197,7 @@ async function playSegIA(myGen){
     aplicarVel();
     iaAudio.src = src;
     aplicarVel();
+    if(reanudarT>0){ const t=reanudarT; reanudarT=0; iaAudio.addEventListener("loadedmetadata", ()=>{ try{ iaAudio.currentTime=Math.max(0,t-0.4); }catch(e){} }, {once:true}); }
     iaAudio.onloadedmetadata = ()=> aplicarVel();
     iaAudio.onended = ()=>{ if(myGen!==gen || !playing) return; iaPos++; playSegIA(myGen); };
     await iaAudio.play();
@@ -1272,34 +1300,45 @@ function play(){
     if(playing) return;
     ensureAudio();
     if(!iaAudio){ $("#nowTitle").textContent="Audio no disponible"; return; }
-    if(!iaSegs.length || iaPos>=iaSegs.length){ construirColaIA(); iaPos=0; }
+    if(!iaSegs.length || iaPos>=iaSegs.length){
+      construirColaIA(); iaPos=0; reanudarT=0;
+      const si=segDeClave(); if(si>=0){ const p=iaSegs.findIndex(c=>c.seg===si); if(p>=0) iaPos=p; }
+    }
     playing=true; iaFails=0; const myGen=++gen; uiPlaying(true); $("#nowTitle").textContent=NOMBRE+" en directo";
     playSegIA(myGen); return;
   }
   if(!window.speechSynthesis){ $("#nowTitle").textContent="Tu navegador no soporta voz"; return; }
   if(playing) return;
-  if(!queue.length || qi>=queue.length || qi<0){ construirCola(); qi=0; }
+  if(!queue.length || qi>=queue.length || qi<0){
+    construirCola(); qi=0;
+    const si=segDeClave(); if(si>=0){ const p=queue.findIndex(c=>c.seg===si); if(p>=0) qi=p; }
+  }
   playing = true;
   startSpeak();
 }
 function pause(){
   gen++; playing=false;
+  if(idx>=0 && SEGMENTS[idx]) reanudarKey = SEGMENTS[idx].key;
+  try{ reanudarT = (iaAudio && !iaAudio.ended) ? iaAudio.currentTime : 0; }catch(e){ reanudarT=0; }
   pararIA();
   if(window.speechSynthesis) speechSynthesis.cancel();
   uiPlaying(false); $("#nowTitle").textContent="En pausa";
+  if(renderPendiente){ reanudarT=0; render(); if(segDeClave()>=0) marcarLive(segDeClave()); }
 }
+function marcarLive(i){ SEGMENTS.forEach((s,k)=>{ s.el.classList.toggle("live", k===i); s.el.classList.toggle("spoken", k>-1 && k<i); }); }
 function stop(){
-  gen++; playing=false; qi=0; idx=-1; iaPos=0;
+  gen++; playing=false; qi=0; idx=-1; iaPos=0; reanudarKey=null; reanudarT=0;
   pararIA();
   if(window.speechSynthesis) speechSynthesis.cancel();
   setLive(-1); uiPlaying(false); setCaption("");
+  if(renderPendiente) render();
   if($("#nowTitle").textContent!=="Informativo listo") $("#nowTitle").textContent="Informativo listo";
 }
 function jumpTo(i){
   if(i<0 || !playing) return;          // no arranca solo; solo salta si ya está sonando
   if(usandoIA()){
     if(!iaSegs.length) construirColaIA();
-    pararIA(); iaPos=i; const myGen=++gen; playSegIA(myGen); return;
+    pararIA(); reanudarT=0; const p=iaSegs.findIndex(c=>c.seg===i); iaPos = p<0?0:p; const myGen=++gen; playSegIA(myGen); return;
   }
   if(!queue.length) construirCola();
   const pos = queue.findIndex(c=>c.seg===i);
@@ -1502,6 +1541,22 @@ function renderTerminos(){
   if(ti) ti.onkeydown = ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); addTermino(); } };
 }
 cargarCatalogo();
+function renderNegra(){
+  const cont=$("#negraChips"); if(!cont) return;
+  cont.innerHTML = cfg.listaNegra.map((t,i)=>`<button type="button" class="chip on" data-ni="${i}">${t}<span class="x">✕</span></button>`).join("");
+  cont.querySelectorAll("[data-ni]").forEach(b=> b.onclick = ()=>{ cfg.listaNegra.splice(+b.dataset.ni,1); save(); renderNegra(); if(!playing) render(); });
+}
+{
+  const ni=$("#negraInput"), nb=$("#negraAdd");
+  function addNegra(){
+    const v=(ni.value||"").trim(); if(!v) return;
+    if(!cfg.listaNegra.some(x=>normTitulo(x)===normTitulo(v))) cfg.listaNegra.push(v);
+    ni.value=""; save(); renderNegra(); if(!playing) render();
+  }
+  if(nb) nb.onclick=addNegra;
+  if(ni) ni.onkeydown = ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); addNegra(); } };
+  renderNegra();
+}
 
 {
   const btn=$("#exportJSON");

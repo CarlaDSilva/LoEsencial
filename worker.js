@@ -15,14 +15,15 @@
  * Los feeds que fallen se ignoran solos, así que puedes probar URLs sin miedo.
  */
 
-const WORKER_VER = "18-diag";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
+const WORKER_VER = "19-locales";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
 
 const FEEDS = [
   { id:"bbc",            url: "https://feeds.bbci.co.uk/mundo/rss.xml",                                  tema: "internacional",  fuente: "BBC Mundo",        grupo: "Internacional" },
   { id:"elpais",         url: "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada",        tema: "españa",         fuente: "El País",          grupo: "España" },
   { id:"eldiario",       url: "https://www.eldiario.es/rss/",                                            tema: "españa",         fuente: "elDiario.es",      grupo: "España" },
   { id:"20min",          url: "https://www.20minutos.es/rss/",                                           tema: "españa",         fuente: "20minutos",        grupo: "España" },
-  { id:"confidencial",   url: "https://www.elconfidencial.com/rss/",                                     tema: "españa",         fuente: "El Confidencial",  grupo: "España" },
+  { id:"confidencial",   url: "https://rss.elconfidencial.com/espana/",                                  tema: "españa",         fuente: "El Confidencial",  grupo: "España",
+    alts: ["https://www.elconfidencial.com/rss/"], web:"https://www.elconfidencial.com" },
   { id:"xataka",         url: "https://feeds.weblogssl.com/xataka2",                                     tema: "tecnologia",     fuente: "Xataka",           grupo: "Tecnología" },
   { id:"genbeta",        url: "https://www.genbeta.com/index.xml",                                       tema: "informatica",    fuente: "Genbeta",          grupo: "Tecnología" },
   { id:"marca",          url: "https://e00-marca.uecdn.es/rss/portada.xml",                              tema: "deportes",       fuente: "Marca",             grupo: "Deportes" },
@@ -30,12 +31,25 @@ const FEEDS = [
   { id:"elpais-cultura", url: "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/cultura/portada",  tema: "cultura",  fuente: "El País Cultura",  grupo: "Ciencia y cultura" },
   { id:"muy",            url: "https://www.muyinteresante.com/feed/",                                    tema: "ciencia",        fuente: "Muy Interesante",  grupo: "Ciencia y cultura", site:"muyinteresante.com", region:"ES" },
   { id:"elpais-economia",url: "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada", tema: "economia", fuente: "El País Economía", grupo: "Economía" },
-  { id:"vigo-concello",  url: "https://hoxe.vigo.org/actualidade/rss.php?lang=cas",                      tema: "vigo",           fuente: "Concello de Vigo",  grupo: "Galicia y Vigo" },
+  { id:"vigo-concello",  url: "https://hoxe.vigo.org/actualidade/rss.php?lang=cas",                      tema: "vigo",           fuente: "Concello de Vigo",  grupo: "Galicia y Vigo",
+    alts: ["https://hoxe.vigo.org/rss/rss_noticias.php"] },
+
+  // --- Prensa local directa (sin Google Noticias). "local": el tema (Vigo, O Morrazo, Bueu, Galicia) sale de la URL y el titular.
+  //     "alts": otras direcciones a probar si la primera no da nada. "web": si nada funciona, se busca el mapa de noticias en su robots.txt.
+  { id:"faro",           url: "https://www.farodevigo.es/rss/section/1",                                 tema: "vigo",           fuente: "Faro de Vigo",      grupo: "Galicia y Vigo", local:true,
+    alts: ["https://www.farodevigo.es/rss", "https://www.farodevigo.es/sitemap_news.xml", "https://www.farodevigo.es/sitemap-news.xml"], web:"https://www.farodevigo.es" },
+  { id:"faro-morrazo",   url: "https://www.farodevigo.es/rss/section/morrazo",                           tema: "morrazo",        fuente: "Faro de Vigo (O Morrazo)", grupo: "Galicia y Vigo", local:true, soloMorrazo:true,
+    alts: ["https://www.farodevigo.es/rss", "https://www.farodevigo.es/sitemap_news.xml"], web:"https://www.farodevigo.es" },
+  { id:"lavoz",          url: "https://www.lavozdegalicia.es/rss/vigo.xml",                              tema: "galicia",        fuente: "La Voz de Galicia", grupo: "Galicia y Vigo", local:true,
+    alts: ["https://www.lavozdegalicia.es/index.xml", "https://www.lavozdegalicia.es/sitemap_news.xml"], web:"https://www.lavozdegalicia.es" },
+  { id:"diariopo",       url: "https://www.diariodepontevedra.es/rss/",                                  tema: "galicia",        fuente: "Diario de Pontevedra", grupo: "Galicia y Vigo", local:true },
+  { id:"atlantico",      url: "https://www.atlantico.net/atlantico_sitemap_google_news.xml",             tema: "vigo",           fuente: "Atlántico",         grupo: "Galicia y Vigo", local:true },
+  { id:"nyt",            url: "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",               tema: "internacional",  fuente: "The New York Times (inglés)", grupo: "Internacional" },
 
   // --- Argentina: fuentes que pide Carla. Llevan "site" para el respaldo obligatorio por búsqueda. ---
   { id:"clarin",         url: "https://www.clarin.com/rss/lo-ultimo/",                                   tema: "argentina",      fuente: "Clarín",            grupo: "Argentina", site:"clarin.com",     region:"AR" },
   { id:"lanacion",       url: "https://www.lanacion.com.ar/arc/outboundfeeds/rss/?outputType=xml",       tema: "argentina",      fuente: "La Nación",         grupo: "Argentina", site:"lanacion.com.ar",region:"AR" },
-  { id:"infobae",        url: "https://www.infobae.com/arc/outboundfeeds/rss/?outputType=xml",           tema: "argentina",      fuente: "Infobae",           grupo: "Argentina", site:"infobae.com",    region:"AR" },
+  { id:"infobae",        url: "https://www.infobae.com/arc/outboundfeeds/rss/?outputType=xml",           tema: "argentina",      fuente: "Infobae",           grupo: "Argentina", site:"infobae.com",    region:"AR", web:"https://www.infobae.com" },
   { id:"eldiarioar",     url: "https://www.eldiarioar.com/rss/",                                         tema: "argentina",      fuente: "elDiarioAR",        grupo: "Argentina", site:"eldiarioar.com", region:"AR" },
 ];
 
@@ -70,7 +84,8 @@ const MODELS = [                       // prueba en orden; si uno falla/jubilan,
   "@cf/mistralai/mistral-small-3.1-24b-instruct",
   "@cf/meta/llama-3.2-3b-instruct",
 ];
-const MAX_ITEMS = 50;           // tope de noticias devueltas
+const MAX_ITEMS = 220;          // tope total de noticias devueltas
+const MAX_POR_TEMA = 30;        // tope por tema: que ningún tema (p. ej. Argentina de madrugada) se coma el resto
 const VENTANA_HORAS = 72;       // antigüedad máxima
 const CACHE_SEG = 900;          // cachea el resultado 15 min en el edge
 
@@ -116,7 +131,34 @@ function tono(texto) {
   return "neutra";
 }
 
+const DEPORTES_RE=/\b(f[uú]tbol|futbolista|gol(es|eador|azo)?|laliga|la liga|champions|europa league|conference league|premier league|libertadores|sudamericana|baloncesto|nba|acb|euroliga|tenis|tenista|roland garros|wimbledon|f[oó]rmula ?1|motogp|ciclismo|tour de francia|vuelta a espa[nñ]a|balonmano|atletismo|bernab[eé]u|camp nou|bal[aá]idos|real madrid|atl[eé]tico de madrid|bar[cç]a|fc barcelona|osasuna|real sociedad|athletic|villarreal|real betis|betis|sevilla fc|valencia cf|celta|deportivo de la coru[nñ]a|depor|boca juniors|river plate|racing club|san lorenzo|scaloni|selecci[oó]n (espa[nñ]ola|argentina) de|derbi|fichaje|fichajes|alineaci[oó]n|penalti|hat.?trick|jornada \d+|rebotes|triple.?doble|nfl|super bowl|copa davis|var|pochettino|scaloni|thunder|raptors|celtics|lakers|warriors|knicks|bulls|spurs|mavericks|nuggets|bucks|76ers|clippers|suns|rockets|grizzlies|pelicans|timberwolves|cavaliers|pistons|pacers|hornets|wizards|hawks|blazers|\d{2,3}-\d{2,3} (a|ante) |copa del rey|supercopa|mundial de clubes|bal[oó]n de oro|vin[ií]cius|mbapp[eé]|messi|cristiano ronaldo|lamine yamal|ancelotti|xabi alonso|simeone|flick|mourinho|nadal|alcaraz)\b/i;
+const DEPORTES_URL_RE=/(\/deportes?(\/|-)|\/futbol|\/tenis\/|\/polo\/|\/basquet|\/baloncesto|\/nba\/|\/sports?\/|\/futbol\/|\/deporte\/|marca\.com|\bas\.com|mundodeportivo|sport\.es|ole\.com\.ar|tycsports|espn\.)/i;
+// tema local a partir de la URL y el titular (Faro, Atlántico, Diario de Pontevedra, La Voz)
+const MORRAZO_RE = /\b(morrazo|cangas|moa[nñ]a|bueu|beluso|ald[aá]n|ermelo)\b/i;
+function temaLocal(it, feed){
+  const u=(it.url||"").toLowerCase(), t=it.titulo+" "+(it.texto||"");
+  if (/\bbueu\b/i.test(t) || /\/bueu\//.test(u)) return "bueu";
+  if (/\/morrazo\//.test(u) || MORRAZO_RE.test(t)) return "morrazo";
+  if (/\/vigo\//.test(u) || /\bvigo\b/i.test(t)) return "vigo";
+  return feed.tema === "vigo" ? "galicia" : feed.tema;
+}
+// Google News sitemap (<url><loc>… <news:title> <news:publication_date>): lo usan Atlántico y otros que no tienen RSS
+function parseSitemap(xml, feed) {
+  const out = [];
+  const bloques = xml.match(/<url>[\s\S]*?<\/url>/gi) || [];
+  for (const b of bloques) {
+    const titulo = decode(tag(b, "news:title"));
+    if (!titulo) continue;
+    const fechaRaw = decode(tag(b, "news:publication_date") || tag(b, "lastmod"));
+    const ts = fechaRaw ? Date.parse(fechaRaw) : Date.now();
+    out.push({ tema: feed.tema, fuente: feed.fuente, titulo, texto: titulo + ".", url: decode(tag(b, "loc")),
+      ts: isNaN(ts) ? Date.now() : ts, tono: tono(titulo), peso: "light" });
+  }
+  return out;
+}
+
 function parseFeed(xml, feed) {
+  if (!/<(item|entry)[\s>]/i.test(xml) && /<news:title/i.test(xml)) return parseSitemap(xml, feed);
   const out = [];
   const bloques = xml.match(/<(item|entry)[\s\S]*?<\/(item|entry)>/gi) || [];
   for (const b of bloques) {
@@ -150,19 +192,50 @@ function parseFeed(xml, feed) {
   return out;
 }
 
-async function traer(feed) {
+const UA_NAV = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
+async function bajar(url, feed) {
+  const r = await fetch(url, {
+    headers: { "User-Agent": feed.dynamic ? "LoEsencial/1.0" : UA_NAV, "Accept": "application/rss+xml, application/xml, text/xml, */*", "Accept-Language": "es-ES,es;q=0.9" },
+    cf: { cacheTtl: CACHE_SEG, cacheEverything: true },
+  });
+  return { status: r.status, items: r.ok ? parseFeed(await r.text(), feed) : [] };
+}
+// busca en robots.txt los mapas de noticias ("Sitemap: …news…")
+async function sitemapsDeRobots(web) {
   try {
-    const r = await fetch(feed.url, {
-      headers: { "User-Agent": "LoEsencial/1.0 (+https://workers.dev)", "Accept": "application/rss+xml, application/xml, text/xml, */*" },
-      cf: { cacheTtl: CACHE_SEG, cacheEverything: true },
-    });
+    const r = await fetch(web.replace(/\/$/, "") + "/robots.txt", { headers: { "User-Agent": UA_NAV }, cf: { cacheTtl: 86400, cacheEverything: true } });
     if (!r.ok) return [];
-    const items = parseFeed(await r.text(), feed);
-    items.forEach(it => { it._fid = feed.id; });
-    return items;
-  } catch (e) {
-    return [];
+    const lineas = (await r.text()).match(/^sitemap:\s*(\S+)/gim) || [];
+    return lineas.map(l => l.replace(/^sitemap:\s*/i, "").trim()).filter(u => /news|noticias|ultima|latest/i.test(u)).slice(0, 3);
+  } catch (e) { return []; }
+}
+// prueba la URL principal, luego las alternativas y, por último, el mapa de noticias de robots.txt
+async function traerConInfo(feed) {
+  const candidatas = [feed.url].concat(feed.alts || []);
+  let ultimo = { status: 0, items: [], url: feed.url };
+  for (let k = 0; k < candidatas.length + 1; k++) {
+    let urls = k < candidatas.length ? [candidatas[k]] : (feed.web ? await sitemapsDeRobots(feed.web) : []);
+    for (const u of urls) {
+      try {
+        const res = await bajar(u, feed);
+        ultimo = { status: res.status, items: res.items, url: u };
+        if (res.items.length) return postProceso(ultimo, feed);
+      } catch (e) { ultimo = { status: "error", items: [], url: u }; }
+    }
   }
+  return ultimo;
+}
+function postProceso(res, feed) {
+  res.items.forEach(it => {
+    it._fid = feed.id;
+    if (feed.local) it.tema = temaLocal(it, feed);
+    if (it.tema !== "deportes" && (DEPORTES_URL_RE.test(it.url || "") || DEPORTES_RE.test(it.titulo + " " + (it.texto || "")))) it.tema = "deportes";
+  });
+  if (feed.soloMorrazo) res.items = res.items.filter(it => it.tema === "morrazo" || it.tema === "bueu");
+  return res;
+}
+async function traer(feed) {
+  try { return (await traerConInfo(feed)).items; } catch (e) { return []; }
 }
 
 async function construir(sel) {
@@ -252,10 +325,13 @@ async function construir(sel) {
     i.rel = Math.max(5, Math.round(80 - horas * 1.5));
   });
   unicos2.sort((a, b) => b.rel - a.rel);
+  // tope por tema: antes salían las 50 más recientes de todo junto, y de madrugada eran casi todas de Argentina
+  const porTema = {};
+  const repartidas = unicos2.filter(i => { porTema[i.tema] = (porTema[i.tema] || 0) + 1; return porTema[i.tema] <= MAX_POR_TEMA; });
 
   return {
     generatedAt: new Date().toISOString(),
-    items: unicos2.slice(0, MAX_ITEMS).map(i => ({
+    items: repartidas.slice(0, MAX_ITEMS).map(i => ({
       tema: i.tema, tono: i.tono, peso: i.peso, rel: i.rel,
       titulo: i.titulo, texto: i.texto, url: i.url,
       fuentes: [i.fuente], fecha: new Date(i.ts).toISOString(),
@@ -491,12 +567,12 @@ async function handleRequest(request) {
     const pruebas = FEEDS.map(f => ({ id:f.id, fuente:f.fuente, tema:f.tema, url:f.url }));
     Object.keys(INTERESES_PRESET).forEach(id => { const p=INTERESES_PRESET[id]; pruebas.push({ id:"int:"+id, fuente:p.label, tema:p.tema, url:gnewsUrl(p) }); });
     const r = await Promise.allSettled(pruebas.map(async p => {
+      const f = FEEDS.find(x => x.id === p.id) || { url:p.url, tema:p.tema, fuente:p.fuente, dynamic:true, id:p.id };
       try {
-        const resp = await fetch(p.url, { headers:{ "User-Agent":"LoEsencial/1.0", "Accept":"application/rss+xml, application/xml, text/xml, */*" } });
-        const txt = resp.ok ? await resp.text() : "";
-        const n = (txt.match(/<(item|entry)[\s>]/gi) || []).length;
-        return { id:p.id, fuente:p.fuente, tema:p.tema, status:resp.status, items:n };
-      } catch (e) { return { id:p.id, fuente:p.fuente, tema:p.tema, status:"error", items:0, err:String(e).slice(0,60) }; }
+        const res = await traerConInfo(f);
+        const temas = {}; res.items.forEach(i => { temas[i.tema] = (temas[i.tema]||0) + 1; });
+        return { id:p.id, fuente:p.fuente, status:res.status, items:res.items.length, url:res.url, temas };
+      } catch (e) { return { id:p.id, fuente:p.fuente, status:"error", items:0, err:String(e).slice(0,60) }; }
     }));
     return jsonRes({ diag: r.map(x => x.value || x.reason) });
   }
