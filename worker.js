@@ -15,7 +15,7 @@
  * Los feeds que fallen se ignoran solos, así que puedes probar URLs sin miedo.
  */
 
-const WORKER_VER = "16-dedupe";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
+const WORKER_VER = "17-sin-relleno";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
 
 const FEEDS = [
   { id:"bbc",            url: "https://feeds.bbci.co.uk/mundo/rss.xml",                                  tema: "internacional",  fuente: "BBC Mundo",        grupo: "Internacional" },
@@ -457,7 +457,7 @@ async function resumir(url) {
       " Devuelve EXACTAMENTE este formato, en dos líneas:\n" +
       "TITULAR: <un titular propio de 3 a 6 palabras, directo, p. ej. 'Muere Pasqual Maragall'>\n" +
       "RESUMEN: <" + (largo ? "2 o 3 frases" : "1 o 2 frases") + " " + estiloTono(tono) + ", contando lo esencial y lo más humano o destacable del hecho>\n" +
-      "REGLAS: lenguaje sencillo y concreto; si el artículo da un ejemplo concreto, incluye al menos uno (p. ej. no digas 'proponía medidas sencillas', di cuál); destaca lo más relevante o humano, no te quedes en lo institucional; no empieces con puntos suspensivos; no dejes preguntas ni incógnitas; prohibido 'en realidad', 'el problema es', 'pero resulta'; no inventes cifras, nombres ni ejemplos que no estén en el texto; nada de comillas alrededor del texto.",
+      "REGLAS: cuenta SOLO hechos que estén en el texto; lenguaje sencillo y concreto; si el artículo da un dato concreto, úsalo en vez de una generalidad; PROHIBIDO añadir comparaciones o ejemplos tuyos (nada de 'como cuando…', 'como por ejemplo…'); PROHIBIDO opinar o valorar (nada de 'demostró que', 'dejó un legado', 'esto muestra la importancia de'); no atribuyas a nadie frases ni intenciones que el texto no recoja; no empieces con puntos suspensivos; no dejes preguntas ni incógnitas; prohibido 'en realidad', 'el problema es', 'pero resulta'; no inventes cifras, nombres ni ejemplos que no estén en el texto; nada de comillas alrededor del texto.",
       fuente, largo ? 300 : 200);
     // separar TITULAR / RESUMEN
     let titular = "", texto = out;

@@ -32,12 +32,14 @@
   body{
     font-family:var(--serif); line-height:1.62; color:var(--text);
     background-color:var(--bg);
-    /* imagen de papel nítida, fija a pantalla completa */
-    background-image:url("fondo.webp");
-    background-size:cover;
-    background-position:center;
-    background-repeat:no-repeat;
-    background-attachment:fixed;
+    /* imagen de papel fija a pantalla completa + velo suave (el que le gusta) */
+    background-image:
+      linear-gradient(rgba(243,238,224,0.55), rgba(243,238,224,0.55)),
+      url("fondo.webp");
+    background-size:cover, cover;
+    background-position:center, center;
+    background-repeat:no-repeat, no-repeat;
+    background-attachment:fixed, fixed;
     padding:max(env(safe-area-inset-top),18px) 0 120px;
     -webkit-font-smoothing:antialiased;
   }
@@ -346,7 +348,7 @@
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "17";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "18";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -451,7 +453,7 @@ try{ if(!localStorage.getItem("loesencial_mig_voz12")){ cfg.voiceIA = true; loca
  * La clave incluye el tono, porque el texto cambia con el tono. */
 const DIA = (()=>{ const d=new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); })();
 let IACACHE = (()=>{ const c=store.get("loesencial_iacache",{dia:DIA,m:{}}); return (c.dia===DIA)?c:{dia:DIA,m:{}}; })();
-function cacheKey(url){ return (url||"") + "|" + cfg.tono; }
+function cacheKey(url){ return (url||"") + "|" + cfg.tono + "|v18"; }   // v18: descarta resúmenes viejos con relleno inventado
 function cacheGet(url){ return IACACHE.m[cacheKey(url)] || null; }
 function cacheSet(url, campo, valor){
   if(!url) return;
@@ -467,21 +469,50 @@ const STOP = new Set("de la el los las un una unos unas y o a en con por para su
 function normTitulo(t){ return (t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9ñ ]/g," ").replace(/\s+/g," ").trim(); }
 function clavesTitulo(t){ return normTitulo(t).split(" ").filter(w=>w.length>3 && !STOP.has(w)); }
 function bigramasTitulo(t){ const w=clavesTitulo(t), s=new Set(); for(let k=0;k<w.length-1;k++) s.add(w[k]+" "+w[k+1]); return s; }
-// ¿son la misma noticia? (comparten un bigrama del titular, p. ej. un nombre propio, o muchas palabras clave)
-function mismaNoticia(a, b){
-  const ba=bigramasTitulo(a.titulo||""), bb=bigramasTitulo(b.titulo||"");
-  for(const x of ba) if(bb.has(x)) return true;
-  const ka=new Set(clavesTitulo((a.titulo||"")+" "+(a.texto||""))), kb=clavesTitulo((b.titulo||"")+" "+(b.texto||""));
-  let c=0; for(const w of kb) if(ka.has(w)) c++;
-  const menor=Math.min(ka.size, kb.length)||1;
-  return c>=4 || c/menor>=0.5;
-}
-// reclasificación por contenido: una noticia "genérica" (españa/internacional) que en realidad es deportiva
-const DEPORTES_RE=/\b(f[uú]tbol|gol(es|azo)?|liga|champions|baloncesto|tenis|f[oó]rmula 1|motogp|bernab[eé]u|camp nou|osasuna|barça|madrid|atl[eé]tico|sevilla|betis|valencia|partido|derbi|entrenador|fichaj|alineaci|marcador|penalti|clasificaci[oó]n|mundial de|copa del rey|balon de oro|vinicius|mbapp|messi|cristiano)\b/i;
-function temaEfectivo(it){
-  if(it.tema==="españa"||it.tema==="internacional"||it.tema==="argentina"){
-    if(DEPORTES_RE.test((it.titulo||"")+" "+(it.texto||""))) return "deportes";
+// nombres propios del titular: pares de palabras en mayúscula ("Pasqual Maragall") y palabras en mayúscula
+// que no son la primera del titular ("Maragall" en "Muere Maragall a los 85")
+function nombresTitulo(t){
+  const w=(t||"").replace(/[^\p{L}\p{N} ]/gu," ").split(/\s+/).filter(Boolean);
+  const may=x=>/^\p{Lu}\p{Ll}/u.test(x);
+  const pares=new Set(), sueltos=new Set();
+  for(let k=0;k<w.length;k++){
+    if(!may(w[k])) continue;
+    const n=normTitulo(w[k]);
+    if(k>0 && n.length>=5 && !STOP.has(n)) sueltos.add(n);
+    if(k+1<w.length && may(w[k+1])) pares.add(n+" "+normTitulo(w[k+1]));
   }
+  return {pares, sueltos};
+}
+function titulosDe(it){ return [it.titulo||"", it.iaTitular||""].filter(Boolean); }
+// ¿son la misma noticia? Compara titular original Y titular de la IA
+function mismaNoticia(a, b){
+  const ta=titulosDe(a), tb=titulosDe(b);
+  // 1) comparten un bigrama de palabras clave del titular
+  for(const x of ta) for(const y of tb){
+    const ba=bigramasTitulo(x), bb=bigramasTitulo(y);
+    for(const z of ba) if(bb.has(z)) return true;
+  }
+  const ka=new Set(clavesTitulo(ta.join(" ")+" "+(a.texto||""))), kb=new Set(clavesTitulo(tb.join(" ")+" "+(b.texto||"")));
+  let c=0; for(const w of kb) if(ka.has(w)) c++;
+  // 2) comparten nombre completo en el titular ("Pasqual Maragall")
+  const na=nombresTitulo(ta.join(" . ")), nb=nombresTitulo(tb.join(" . "));
+  for(const z of na.pares) if(nb.pares.has(z)) return true;
+  // 3) comparten apellido/nombre propio en el titular + al menos 2 palabras clave más
+  for(const z of na.sueltos) if(nb.sueltos.has(z) && c>=3) return true;
+  // 4) mucho vocabulario en común
+  const menor=Math.min(ka.size, kb.size)||1;
+  return c>=5 || c/menor>=0.5;
+}
+function dedupe(lista){ const out=[]; for(const it of lista){ if(out.some(p=>mismaNoticia(p,it))) continue; out.push(it); } return out; }
+// reclasificación por contenido: cualquier noticia (de cualquier tema) que en realidad es deportiva.
+// Sin palabras ambiguas: "partido" (político), "Madrid", "Valencia", "Sevilla" (ciudades) NO cuentan solas.
+const DEPORTES_RE=/\b(f[uú]tbol|futbolista|gol(es|eador|azo)?|laliga|la liga|champions|europa league|conference league|premier league|libertadores|sudamericana|baloncesto|nba|acb|euroliga|tenis|tenista|roland garros|wimbledon|f[oó]rmula ?1|motogp|ciclismo|tour de francia|vuelta a espa[nñ]a|balonmano|atletismo|bernab[eé]u|camp nou|bal[aá]idos|real madrid|atl[eé]tico de madrid|bar[cç]a|fc barcelona|osasuna|real sociedad|athletic|villarreal|real betis|betis|sevilla fc|valencia cf|celta|deportivo de la coru[nñ]a|depor|boca juniors|river plate|racing club|san lorenzo|scaloni|selecci[oó]n (espa[nñ]ola|argentina) de|derbi|fichaje|fichajes|alineaci[oó]n|penalti|hat.?trick|jornada \d+|copa del rey|supercopa|mundial de clubes|bal[oó]n de oro|vin[ií]cius|mbapp[eé]|messi|cristiano ronaldo|lamine yamal|ancelotti|xabi alonso|simeone|flick|mourinho|nadal|alcaraz)\b/i;
+const DEPORTES_URL_RE=/(\/deportes?\/|\/sports?\/|\/futbol\/|\/deporte\/|marca\.com|\bas\.com|mundodeportivo|sport\.es|ole\.com\.ar|tycsports|espn\.)/i;
+function esDeportiva(it){
+  return DEPORTES_URL_RE.test(it.url||"") || DEPORTES_RE.test((it.titulo||"")+" "+(it.iaTitular||"")+" "+(it.texto||""));
+}
+function temaEfectivo(it){
+  if(it.tema!=="deportes" && esDeportiva(it)) return "deportes";
   return it.tema;
 }
 let VISTAS = (()=>{ try{ return store.get("loesencial_vistas", {}); }catch(e){ return {}; } })();
@@ -727,7 +758,8 @@ function generarGuion(){
   // tema EFECTIVO: reclasifica por contenido (p. ej. fútbol en portada de España -> deportes),
   // así el filtro respeta "deportes desactivado" aunque el feed la etiquetara como españa.
   NOTICIAS.forEach(n => { n.tema = temaEfectivo(n); });
-  let items = NOTICIAS.filter(n => cfg.intereses.includes(n.tema));
+  // segunda pasada de dedupe: ahora también con los titulares de la IA ("Fallece Pasqual Maragall" = "Pasqual Maragall se despide")
+  let items = dedupe(NOTICIAS.filter(n => cfg.intereses.includes(n.tema)));
   if(cfg.noAmargues) items = items.filter(n => n.tono!=="negativa" && !esSensible((n.titulo||"")+" "+(n.texto||"")));
   // FEATURE 3: fuera las que ya salieron en días anteriores (anti-repetición)
   if(cfg.workerUrl){
@@ -1067,11 +1099,7 @@ async function cargarNoticias(){
     if(!arr.length) throw new Error("sin noticias");
     const crudas = arr.map(mapItem).filter(Boolean);
     // dedupe por bigramas/palabras clave: quita la misma noticia aunque venga de otro periódico
-    NOTICIAS = [];
-    for(const it of crudas){
-      if(NOTICIAS.some(prev => mismaNoticia(prev, it))) continue;
-      NOTICIAS.push(it);
-    }
+    NOTICIAS = dedupe(crudas);
     if(!NOTICIAS.length) throw new Error("todo filtrado");
     render();
   }catch(e){
