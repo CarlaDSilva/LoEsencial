@@ -15,7 +15,7 @@
  * Los feeds que fallen se ignoran solos, así que puedes probar URLs sin miedo.
  */
 
-const WORKER_VER = "23-voces";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
+const WORKER_VER = "24-busquedas";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
 
 const FEEDS = [
   { id:"bbc",            url: "https://feeds.bbci.co.uk/mundo/rss.xml",                                  tema: "internacional",  fuente: "BBC Mundo",        grupo: "Internacional" },
@@ -238,7 +238,7 @@ function postProceso(res, feed) {
   res.items.forEach(it => {
     it._fid = feed.id;
     if (feed.local) it.tema = temaLocal(it, feed);
-    if (it.tema !== "deportes" && (DEPORTES_URL_RE.test(it.url || "") || DEPORTES_RE.test(it.titulo + " " + (it.texto || "")))) it.tema = "deportes";
+    if (!feed.termino && it.tema !== "deportes" && (DEPORTES_URL_RE.test(it.url || "") || DEPORTES_RE.test(it.titulo + " " + (it.texto || "")))) it.tema = "deportes";
   });
   if (feed.soloMorrazo) res.items = res.items.filter(it => it.tema === "morrazo" || it.tema === "bueu");
   return res;
@@ -259,7 +259,7 @@ async function construir(sel) {
   }));
   const feedsTermino = terminos.filter(Boolean).slice(0, 8).map(t => ({
     url: bingUrl({ q:'"'+t.replace(/"/g,"")+'"', region:"ES" }),
-    tema: t, fuente: null, dynamic: true,
+    tema: t, fuente: null, dynamic: true, termino: true,
   }));
 
   const todos = feedsDirectos.concat(feedsInteres, feedsTermino);

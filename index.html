@@ -316,23 +316,15 @@
         <div class="sw" data-flag="voiceIA"></div>
       </div>
       <div class="row" style="border:none;">
-        <div style="flex:1"><label for="vozSel">Voz neural</label><div class="hint">España, Latinoamérica y Galicia. Las gallegas leen el texto en castellano con fonética gallega.</div></div>
+        <div style="flex:1"><label for="vozSel">Voz neural</label><div class="hint">España, Latinoamérica y Galicia. Sabela lee el texto en castellano con fonética gallega.</div></div>
         <select class="dur" id="vozSel" style="max-width:58%">
-          <option value="es-ES-ElviraNeural">Elvira (España)</option>
+          <option value="es-ES-XimenaMultilingualNeural">Ximena (España)</option>
+          <option value="es-ES-TristanMultilingualNeural">Tristán (España)</option>
           <option value="es-ES-AlvaroNeural">Álvaro (España)</option>
-          <option value="es-ES-XimenaMultilingualNeural">Ximena (España, más natural)</option>
-          <option value="es-ES-TristanMultilingualNeural">Tristán (España, más natural)</option>
           <option value="es-MX-DaliaNeural">Dalia (México)</option>
           <option value="es-MX-JorgeNeural">Jorge (México)</option>
           <option value="es-AR-ElenaNeural">Elena (Argentina)</option>
-          <option value="es-AR-TomasNeural">Tomás (Argentina)</option>
-          <option value="es-US-PalomaNeural">Paloma (Latino)</option>
-          <option value="en-US-AndrewMultilingualNeural|es-AR">Andrew (acento argentino, más natural)</option>
-          <option value="en-US-BrianMultilingualNeural|es-AR">Brian (acento argentino, más natural)</option>
-          <option value="gl-ES-RoiNeural">Roi (gallego)</option>
           <option value="gl-ES-SabelaNeural">Sabela (gallega)</option>
-          <option value="es-ES-XimenaMultilingualNeural|gl-ES">Ximena (acento gallego, prueba)</option>
-          <option value="es-ES-TristanMultilingualNeural|gl-ES">Tristán (acento gallego, prueba)</option>
         </select>
       </div>
       <div class="vnote" id="vnote"></div>
@@ -375,7 +367,7 @@
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "24";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "25";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -463,7 +455,7 @@ const store = {
 };
 const cfg = store.get("loesencial_cfg", {
   dur:5, noAmargues:false, soloImportante:false, velInteligente:true, speed:1, paywall:false, voiceIA:true, explicaAuto:false, subtitulos:true,
-  tono:"calmado", voiceURI:"", workerUrl:"", vozIA:"es-ES-ElviraNeural",
+  tono:"calmado", voiceURI:"", workerUrl:"", vozIA:"es-ES-XimenaMultilingualNeural",
   intereses:["ciencia","tecnologia","informatica","economia","cultura","españa","vigo","galicia","morrazo","bueu","medioambiente","argentina","mujeres"],
   fuentesSel: null,           // null = todos los medios; si no, array de ids de FEEDS
   busquedas: ["argentina","galicia","vigo","morrazo","bueu","medioambiente","mujeres"],
@@ -539,7 +531,12 @@ const DEPORTES_URL_RE=/(\/deportes?(\/|-)|\/futbol|\/tenis\/|\/polo\/|\/basquet|
 function esDeportiva(it){
   return DEPORTES_URL_RE.test(it.url||"") || DEPORTES_RE.test((it.titulo||"")+" "+(it.iaTitular||"")+" "+(it.texto||""));
 }
+function nombreTermino(t){ return String(t||"").replace(/(^|\s)\S/g, c=>c.toUpperCase()); }
+const VOCES_OK = ["es-ES-XimenaMultilingualNeural","es-ES-TristanMultilingualNeural","es-ES-AlvaroNeural","es-MX-DaliaNeural","es-MX-JorgeNeural","es-AR-ElenaNeural","gl-ES-SabelaNeural"];
+// ¿es una búsqueda libre escrita por ti? (su tema es el propio texto, p. ej. "ana milán")
+function esTermino(t){ return !!(cfg && cfg.terminos && cfg.terminos.some(x=>x.toLowerCase()===String(t||"").toLowerCase())); }
 function temaEfectivo(it){
+  if(esTermino(it.tema)) return it.tema;   // lo que buscas tú no se reclasifica (si buscas "Alcaraz", no se va a deportes)
   if(it.tema!=="deportes" && esDeportiva(it)) return "deportes";
   return it.tema;
 }
@@ -787,7 +784,7 @@ function generarGuion(){
   // así el filtro respeta "deportes desactivado" aunque el feed la etiquetara como españa.
   NOTICIAS.forEach(n => { n.tema = temaEfectivo(n); });
   // segunda pasada de dedupe: ahora también con los titulares de la IA ("Fallece Pasqual Maragall" = "Pasqual Maragall se despide")
-  let items = dedupe(NOTICIAS.filter(n => cfg.intereses.includes(n.tema) && !bloqueada(n)));
+  let items = dedupe(NOTICIAS.filter(n => (cfg.intereses.includes(n.tema) || esTermino(n.tema)) && !bloqueada(n)));
   if(cfg.noAmargues) items = items.filter(n => n.tono!=="negativa" && !esSensible((n.titulo||"")+" "+(n.texto||"")));
   // RENOVAR: primero lo que no ha salido todavía (ni en pantalla antes de renovar, ni oído hoy)
   if(EVITAR.size){
@@ -841,7 +838,8 @@ function generarGuion(){
   // agrupar por tema: todas las de España juntas, luego tecnología, etc.
   const ordenTema = Object.keys(TEMAS);
   items.sort((a,b)=>{
-    const d = ordenTema.indexOf(a.tema) - ordenTema.indexOf(b.tema);
+    const pos = t => { const i=ordenTema.indexOf(t); return i<0 ? 999 : i; };   // tus búsquedas, al final
+    const d = pos(a.tema) - pos(b.tema);
     return d!==0 ? d : b.rel-a.rel;
   });
 
@@ -931,7 +929,7 @@ function render(){
       const grupo = document.createElement("div"); grupo.className="temagrupo";   // const por iteración: cada encabezado colapsa SU grupo
       const n = g.items.filter(x=>x.tema===it.tema).length;
       grupo.innerHTML = `<div class="ghead">
-          <span class="marker">${TEMAS[it.tema]||it.tema}</span>
+          <span class="marker">${TEMAS[it.tema]||nombreTermino(it.tema)}</span>
           <span class="gcount">${n} ${n===1?"noticia":"noticias"}</span>
           <button class="caret" aria-label="Colapsar tema">${ICON_CARET}</button></div>
           <div class="gitems"></div>`;
@@ -1518,7 +1516,7 @@ function poblarSelectorVoces(){
     if(voz && v.voiceURI===voz.voiceURI) o.selected=true; sel.appendChild(o); });
 }
 { const sel=$("#voiceSel"); if(sel) sel.onchange=()=>{ cfg.voiceURI=sel.value; voz=voices.find(v=>v.voiceURI===cfg.voiceURI)||voz; save(); }; }
-{ const vs=$("#vozSel"); if(vs){ if(!/^(es-|gl-|en-US-\w+Multilingual)/.test(cfg.vozIA||"") || cfg.vozIA==="es-CO-SalomeNeural"){ cfg.vozIA="es-ES-ElviraNeural"; save(); } vs.value=cfg.vozIA; vs.onchange=()=>{ cfg.vozIA=vs.value; iaB64={}; iaSegs=[]; iaPos=0; save(); }; } }
+{ const vs=$("#vozSel"); if(vs){ if(!VOCES_OK.includes(cfg.vozIA)){ cfg.vozIA="es-ES-ElviraNeural"; save(); } vs.value=cfg.vozIA; vs.onchange=()=>{ cfg.vozIA=vs.value; iaB64={}; iaSegs=[]; iaPos=0; save(); }; } }
 poblarSelectorVoces();
 
 const speed=$("#speed"), speedVal=$("#speedVal");
