@@ -37,6 +37,7 @@
   }
   html.oscuro body{ background-image:linear-gradient(rgba(22,19,15,0.86), rgba(22,19,15,0.86)), url("fondo.webp"); }
   html.oscuro .gear, html.oscuro .themebtn{box-shadow:0 6px 20px rgba(0,0,0,.45);}
+  .preparando{font-family:var(--sans); font-size:14px; color:var(--muted); padding:28px 0; text-align:center; letter-spacing:.02em;}
   .antigua{display:inline-block; font-family:var(--sans); font-size:12px; font-weight:700; letter-spacing:.04em; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:1px 8px; margin-right:4px;}
   .themebtn{position:fixed; right:23px; bottom:calc(88px + env(safe-area-inset-bottom)); width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:var(--surface); color:var(--text); cursor:pointer; z-index:30; display:grid; place-items:center; box-shadow:0 6px 20px rgba(27,23,18,.18);}
   .themebtn svg{display:block;}
@@ -385,7 +386,7 @@
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "26";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "27";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -541,7 +542,25 @@ function mismaNoticia(a, b){
   const menor=Math.min(ka.size, kb.size)||1;
   return c>=5 || c/menor>=0.5;
 }
-function dedupe(lista){ const out=[]; for(const it of lista){ if(out.some(p=>mismaNoticia(p,it))) continue; out.push(it); } return out; }
+const CONCRECION = { bueu:4, morrazo:3, vigo:2, galicia:1 };
+function dedupe(lista){
+  const out=[];
+  for(const it of lista){
+    const k = out.findIndex(p=>mismaNoticia(p,it));
+    if(k<0){ out.push(it); continue; }
+    // misma historia: se queda la del tema más concreto, para no vaciar Vigo/O Morrazo/Bueu en favor de Galicia
+    if((CONCRECION[it.tema]||0) > (CONCRECION[out[k].tema]||0)) out[k]=it;
+  }
+  return out;
+}
+// quita de "lista" lo que cumpla "fuera", pero nunca deja un tema sin ninguna noticia (se queda la mejor de ese tema)
+function filtrarSinVaciarTemas(lista, fuera){
+  const quedan = lista.filter(it=>!fuera(it));
+  const temas = new Set(quedan.map(it=>it.tema));
+  const rescate = {};
+  lista.forEach(it=>{ if(!temas.has(it.tema) && (!rescate[it.tema] || it.rel>rescate[it.tema].rel)) rescate[it.tema]=it; });
+  return quedan.concat(Object.values(rescate));
+}
 // reclasificación por contenido: cualquier noticia (de cualquier tema) que en realidad es deportiva.
 // Sin palabras ambiguas: "partido" (político), "Madrid", "Valencia", "Sevilla" (ciudades) NO cuentan solas.
 const DEPORTES_RE=/\b(f[uú]tbol|futbolista|gol(es|eador|azo)?|laliga|la liga|champions|europa league|conference league|premier league|libertadores|sudamericana|baloncesto|nba|acb|euroliga|tenis|tenista|roland garros|wimbledon|f[oó]rmula ?1|motogp|ciclismo|tour de francia|vuelta a espa[nñ]a|balonmano|atletismo|bernab[eé]u|camp nou|bal[aá]idos|real madrid|atl[eé]tico de madrid|bar[cç]a|fc barcelona|osasuna|real sociedad|athletic|villarreal|real betis|betis|sevilla fc|valencia cf|celta|deportivo de la coru[nñ]a|depor|boca juniors|river plate|racing club|san lorenzo|scaloni|selecci[oó]n (espa[nñ]ola|argentina) de|derbi|fichaje|fichajes|alineaci[oó]n|penalti|hat.?trick|jornada \d+|rebotes|triple.?doble|nfl|super bowl|copa davis|var|pochettino|scaloni|thunder|raptors|celtics|lakers|warriors|knicks|bulls|spurs|mavericks|nuggets|bucks|76ers|clippers|suns|rockets|grizzlies|pelicans|timberwolves|cavaliers|pistons|pacers|hornets|wizards|hawks|blazers|\d{2,3}-\d{2,3} (a|ante) |copa del rey|supercopa|mundial de clubes|bal[oó]n de oro|vin[ií]cius|mbapp[eé]|messi|cristiano ronaldo|lamine yamal|ancelotti|xabi alonso|simeone|flick|mourinho|nadal|alcaraz)\b/i;
@@ -549,7 +568,7 @@ const DEPORTES_URL_RE=/(\/deportes?(\/|-)|\/futbol|\/tenis\/|\/polo\/|\/basquet|
 function esDeportiva(it){
   return DEPORTES_URL_RE.test(it.url||"") || DEPORTES_RE.test((it.titulo||"")+" "+(it.iaTitular||"")+" "+(it.texto||""));
 }
-function fechaLarga(iso){ try{ return "del " + new Date(iso).toLocaleDateString("es-ES",{day:"numeric", month:"long", year:"numeric"}); }catch(e){ return ""; } }
+function fechaNoticia(iso){ try{ return "del " + new Date(iso).toLocaleDateString("es-ES",{day:"numeric", month:"long", year:"numeric"}); }catch(e){ return ""; } }
 function nombreTermino(t){ return String(t||"").replace(/(^|\s)\S/g, c=>c.toUpperCase()); }
 const VOCES_OK = ["es-ES-XimenaMultilingualNeural","es-ES-TristanMultilingualNeural","es-ES-AlvaroNeural","es-MX-DaliaNeural","es-MX-JorgeNeural","es-AR-ElenaNeural","gl-ES-SabelaNeural"];
 // ¿es una búsqueda libre escrita por ti? (su tema es el propio texto, p. ej. "ana milán")
@@ -807,14 +826,15 @@ function generarGuion(){
   if(cfg.noAmargues) items = items.filter(n => n.tono!=="negativa" && !esSensible((n.titulo||"")+" "+(n.texto||"")));
   // RENOVAR: primero lo que no ha salido todavía (ni en pantalla antes de renovar, ni oído hoy)
   if(EVITAR.size){
-    const nuevas = items.filter(it => !EVITAR.has(it.id) && !(vistaDe(it) && vistaDe(it).dia===DIA));
-    if(nuevas.length >= 5) items = nuevas;
+    const yaSalio = it => EVITAR.has(it.id) || !!(vistaDe(it) && vistaDe(it).dia===DIA);
+    const nuevas = items.filter(it => !yaSalio(it));
+    if(nuevas.length >= 5) items = filtrarSinVaciarTemas(items, yaSalio);
     else items = nuevas.concat(items.filter(it => !nuevas.includes(it)));   // pocas nuevas: van delante
   }
   // FEATURE 3: fuera las que ya salieron en días anteriores (anti-repetición)
   if(cfg.workerUrl){
     const frescas = items.filter(it => !esOtroDia(vistaDe(it)));
-    if(frescas.length >= 5) items = frescas;   // si quedaran muy pocas, no vaciar el informativo
+    if(frescas.length >= 5) items = filtrarSinVaciarTemas(items, it => esOtroDia(vistaDe(it)));   // y ningún interés se queda vacío
     // marcar continuidad: misma historia que ya sonó otro día, con novedades
     items.forEach(it => { if(!it.cont && seguimientoDe(it)) it.cont = pick(CONTINUA); });
   }
@@ -845,10 +865,12 @@ function generarGuion(){
   } else {
     const budget = cfg.dur * 150;            // ~150 palabras habladas por minuto
     items2=[]; let w=0;
+    const conUna = new Set();
     for(const it of orden){
-      items2.push(it);
+      const falta = !conUna.has(it.tema);          // al menos una noticia de cada interés, aunque se pase un poco de tiempo
+      if(w>=budget && !falta) continue;
+      items2.push(it); conUna.add(it.tema);
       w += (it.texto+" "+(it.ctx||"")).split(/\s+/).length;
-      if(w>=budget) break;
     }
   }
   items = items2;
@@ -960,7 +982,7 @@ function render(){
     const cuerpo = limpiarInicio(it.iaTexto || it.texto);
     const titular = it.iaTitular ? it.iaTitular.replace(/[.\s]+$/,"") : "";
     const expl = (cfg.explicaAuto && it.iaExplica) ? it.iaExplica : "";
-    const deCuando = it.antigua ? fechaLarga(it.fecha) : "";
+    const deCuando = it.antigua ? fechaNoticia(it.fecha) : "";
     const spoken = `${conn? conn+" ":""}${deCuando? "No hay nada reciente; la última noticia es "+deCuando+". ":""}${titular? titular+". ":""}${it.cont? it.cont+" ":""}${cuerpo}${it.ctx? " "+it.ctx : ""}${expl? " "+expl : ""}`;
     const askable = !!(it.extra || cfg.workerUrl);
     let html = `<div class="head">
@@ -1162,6 +1184,13 @@ async function cargarNoticias(fresco){
     const crudas = arr.map(mapItem).filter(Boolean);
     // dedupe por bigramas/palabras clave: quita la misma noticia aunque venga de otro periódico
     NOTICIAS = dedupe(crudas);
+    // Antes se pintaba el texto bruto y, segundos después, se repintaba con los titulares de la IA (el "salto").
+    // Ahora se prepara la selección, se espera a la IA (máx. 12 s) y se pinta una sola vez.
+    if(cfg.workerUrl && NOTICIAS.length){
+      const sc=$("#script"); if(sc) sc.innerHTML = '<div class="preparando">Preparando el informativo…</div>';
+      $("#nowTitle").textContent = "Preparando el informativo…";
+      try{ const g0 = generarGuion(); await Promise.race([ mejorarSeleccion(g0.items), new Promise(r=>setTimeout(r,12000)) ]); }catch(e){}
+    }
     if(!NOTICIAS.length) throw new Error("todo filtrado");
     render();
   }catch(e){
