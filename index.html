@@ -375,7 +375,7 @@
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "23";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "24";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -789,6 +789,12 @@ function generarGuion(){
   // segunda pasada de dedupe: ahora también con los titulares de la IA ("Fallece Pasqual Maragall" = "Pasqual Maragall se despide")
   let items = dedupe(NOTICIAS.filter(n => cfg.intereses.includes(n.tema) && !bloqueada(n)));
   if(cfg.noAmargues) items = items.filter(n => n.tono!=="negativa" && !esSensible((n.titulo||"")+" "+(n.texto||"")));
+  // RENOVAR: primero lo que no ha salido todavía (ni en pantalla antes de renovar, ni oído hoy)
+  if(EVITAR.size){
+    const nuevas = items.filter(it => !EVITAR.has(it.id) && !(vistaDe(it) && vistaDe(it).dia===DIA));
+    if(nuevas.length >= 5) items = nuevas;
+    else items = nuevas.concat(items.filter(it => !nuevas.includes(it)));   // pocas nuevas: van delante
+  }
   // FEATURE 3: fuera las que ya salieron en días anteriores (anti-repetición)
   if(cfg.workerUrl){
     const frescas = items.filter(it => !esOtroDia(vistaDe(it)));
@@ -831,6 +837,7 @@ function generarGuion(){
   }
   items = items2;
 
+  ULTIMO_GUION = items.map(it=>it.id);
   // agrupar por tema: todas las de España juntas, luego tecnología, etc.
   const ordenTema = Object.keys(TEMAS);
   items.sort((a,b)=>{
@@ -869,6 +876,8 @@ function tasaPara(item){
 }
 
 let renderPendiente=false;
+let EVITAR = new Set();          // al renovar: ids que ya salieron en el informativo anterior
+let ULTIMO_GUION = [];           // ids del informativo que se está mostrando
 function render(){
   // si está sonando, no se redibuja (cortaría la locución); se hace al pausar o al terminar
   if(playing){ renderPendiente=true; return; }
@@ -1526,10 +1535,13 @@ $("#reloadNews").onclick=aplicarWorker;
     if(!cfg.workerUrl){ est.textContent="Falta la URL del Worker (modo dev)."; return; }
     if(playing || idx>=0) stop();
     reanudarKey=null; b.disabled=true; b.textContent="Buscando…"; est.textContent="Buscando en todos los medios…";
+    const antes = new Set(NOTICIAS.map(n=>n.id));
+    EVITAR = new Set(ULTIMO_GUION);
     await cargarNoticias(true);
+    const llegadas = NOTICIAS.filter(n=>!antes.has(n.id)).length;
     b.disabled=false; b.textContent="Renovar";
     const h=new Date(); const hh=String(h.getHours()).padStart(2,"0")+":"+String(h.getMinutes()).padStart(2,"0");
-    est.textContent = /No se pudo/.test($("#nowTitle").textContent) ? "No se pudo renovar. Prueba en un momento." : "Renovadas a las "+hh+" · "+NOTICIAS.length+" noticias encontradas.";
+    est.textContent = /No se pudo/.test($("#nowTitle").textContent) ? "No se pudo renovar. Prueba en un momento." : ("Renovadas a las "+hh+" · "+llegadas+(llegadas===1?" noticia nueva":" noticias nuevas")+" desde la última búsqueda"+(llegadas<5?" (a estas horas se publica poco; el informativo prioriza lo que aún no te ha salido).":"."));
   };
 }
 
