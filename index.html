@@ -27,6 +27,19 @@
     --serif:Georgia,"Times New Roman",serif;
     --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   }
+  /* modo oscuro: mismos nombres de variables, otros valores */
+  html.oscuro{
+    --bg:#16130F; --surface:#221E18; --surface2:#2C271F;
+    --text:#ECE5D6; --muted:#A99F8C; --line:rgba(236,229,214,.18);
+    --accent:#C46A7C;            /* burdeos aclarado para que se lea sobre fondo oscuro */
+    --pos:#9AA866; --neu:#9C937F; --neg:#C2856A;
+    color-scheme:dark;
+  }
+  html.oscuro body{ background-image:linear-gradient(rgba(22,19,15,0.86), rgba(22,19,15,0.86)), url("fondo.webp"); }
+  html.oscuro .gear, html.oscuro .themebtn{box-shadow:0 6px 20px rgba(0,0,0,.45);}
+  .antigua{display:inline-block; font-family:var(--sans); font-size:12px; font-weight:700; letter-spacing:.04em; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:1px 8px; margin-right:4px;}
+  .themebtn{position:fixed; right:23px; bottom:calc(88px + env(safe-area-inset-bottom)); width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:var(--surface); color:var(--text); cursor:pointer; z-index:30; display:grid; place-items:center; box-shadow:0 6px 20px rgba(27,23,18,.18);}
+  .themebtn svg{display:block;}
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   html,body{margin:0;}
   body{
@@ -219,6 +232,7 @@
   </div>
 
   <button class="gear" id="gear" aria-label="Ajustes"></button>
+  <button class="themebtn" id="themeBtn" aria-label="Cambiar entre modo claro y oscuro"></button>
   <div class="sheet-bg" id="sheetBg"></div>
   <div class="sheet" id="sheet">
     <div class="sheet-bar">
@@ -364,10 +378,14 @@
   </div>
 
 <script>
+// aplicar el tema antes de pintar nada (evita un destello claro al abrir en modo oscuro)
+(function(){ try{ const c=JSON.parse(localStorage.getItem("loesencial_cfg")||"{}");
+  const osc = (c.oscuro===true) || (c.oscuro==null && matchMedia("(prefers-color-scheme: dark)").matches);
+  if(osc) document.documentElement.classList.add("oscuro"); }catch(e){} })();
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "25";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "26";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -531,6 +549,7 @@ const DEPORTES_URL_RE=/(\/deportes?(\/|-)|\/futbol|\/tenis\/|\/polo\/|\/basquet|
 function esDeportiva(it){
   return DEPORTES_URL_RE.test(it.url||"") || DEPORTES_RE.test((it.titulo||"")+" "+(it.iaTitular||"")+" "+(it.texto||""));
 }
+function fechaLarga(iso){ try{ return "del " + new Date(iso).toLocaleDateString("es-ES",{day:"numeric", month:"long", year:"numeric"}); }catch(e){ return ""; } }
 function nombreTermino(t){ return String(t||"").replace(/(^|\s)\S/g, c=>c.toUpperCase()); }
 const VOCES_OK = ["es-ES-XimenaMultilingualNeural","es-ES-TristanMultilingualNeural","es-ES-AlvaroNeural","es-MX-DaliaNeural","es-MX-JorgeNeural","es-AR-ElenaNeural","gl-ES-SabelaNeural"];
 // ¿es una búsqueda libre escrita por ti? (su tema es el propio texto, p. ej. "ana milán")
@@ -941,11 +960,12 @@ function render(){
     const cuerpo = limpiarInicio(it.iaTexto || it.texto);
     const titular = it.iaTitular ? it.iaTitular.replace(/[.\s]+$/,"") : "";
     const expl = (cfg.explicaAuto && it.iaExplica) ? it.iaExplica : "";
-    const spoken = `${conn? conn+" ":""}${titular? titular+". ":""}${it.cont? it.cont+" ":""}${cuerpo}${it.ctx? " "+it.ctx : ""}${expl? " "+expl : ""}`;
+    const deCuando = it.antigua ? fechaLarga(it.fecha) : "";
+    const spoken = `${conn? conn+" ":""}${deCuando? "No hay nada reciente; la última noticia es "+deCuando+". ":""}${titular? titular+". ":""}${it.cont? it.cont+" ":""}${cuerpo}${it.ctx? " "+it.ctx : ""}${expl? " "+expl : ""}`;
     const askable = !!(it.extra || cfg.workerUrl);
     let html = `<div class="head">
         <span class="dot" style="background:${TONO_COLOR[it.tono]||"var(--neu)"}"></span></div>
-        <div class="body">${titular?`<strong class="titular">${titular}.</strong> `:""}${it.cont?`<i style="color:var(--muted)">${it.cont}</i> `:""}${cuerpo}</div>`;
+        <div class="body">${deCuando?`<span class="antigua">Última noticia: ${deCuando}</span> `:""}${titular?`<strong class="titular">${titular}.</strong> `:""}${it.cont?`<i style="color:var(--muted)">${it.cont}</i> `:""}${cuerpo}</div>`;
     if(it.ctx) html += `<div class="ctx">${it.ctx}</div>`;
     const fuentesTxt = (it.fuentes&&it.fuentes.length) ? `Contrastado en ${listar(it.fuentes)}.` : "";
     let link = "";
@@ -1017,6 +1037,7 @@ function mapItem(r){
     texto: textoLimpio, titulo, descBruta: desc, iaTexto:"",
     ctx:"", extra:"", cont:"",
     fuentes: r.fuentes || (r.fuente ? [r.fuente] : []),
+    fecha: r.fecha || "", antigua: !!r.antigua,
     url: r.url || ""
   };
 }
@@ -1470,6 +1491,15 @@ aplicarDev();
 }
 
 $("#play").innerHTML=ICON_PLAY; $("#gear").innerHTML=ICON_SETTINGS; $("#sheetClose").innerHTML=ICON_CLOSE;
+{
+  const SOL = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>';
+  const LUNA = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 14.6A8.3 8.3 0 0 1 9.4 3.8a8.3 8.3 0 1 0 10.8 10.8z"/></svg>';
+  const tb=$("#themeBtn"), root=document.documentElement;
+  const pintar=()=>{ const o=root.classList.contains("oscuro"); tb.innerHTML = o ? SOL : LUNA;
+    const m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content", o ? "#16130F" : "#F3EEE0"); };
+  tb.onclick=()=>{ root.classList.toggle("oscuro"); cfg.oscuro = root.classList.contains("oscuro"); save(); pintar(); };
+  pintar();
+}
 
 const durSel=$("#dur"); durSel.value=cfg.dur;
 durSel.onchange=()=>{ cfg.dur=+durSel.value; save(); render(); };
@@ -1680,7 +1710,7 @@ cargarNoticias();
   const W=cv.width=innerWidth*dpr, H=cv.height=innerHeight*dpr;
   cv.style.width=innerWidth+"px"; cv.style.height=innerHeight+"px";
   const SERIF='700 FS Georgia, "Times New Roman", serif';
-  const TEXT="Lo Esencial", INK="#1B1712";
+  const TEXT="Lo Esencial", INK = document.documentElement.classList.contains("oscuro") ? "#ECE5D6" : "#1B1712";
 
   let fs=Math.min(W*0.155, H*0.4);
   const CY = H*0.40;   // centro vertical del logo durante la animación: media-alta, no el centro exacto

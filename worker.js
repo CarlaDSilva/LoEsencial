@@ -15,7 +15,7 @@
  * Los feeds que fallen se ignoran solos, así que puedes probar URLs sin miedo.
  */
 
-const WORKER_VER = "24-busquedas";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
+const WORKER_VER = "25-antiguas";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
 
 const FEEDS = [
   { id:"bbc",            url: "https://feeds.bbci.co.uk/mundo/rss.xml",                                  tema: "internacional",  fuente: "BBC Mundo",        grupo: "Internacional" },
@@ -66,6 +66,8 @@ function bingUrl(p){
   const cc = p.region === "AR" ? "AR" : "ES";
   return "https://www.bing.com/news/search?q=" + encodeURIComponent(q) + "&format=rss&setlang=es&cc=" + cc;
 }
+// Buscador web de Bing en RSS: no se limita a noticias recientes (respaldo cuando no hay nada nuevo)
+function bingWebUrl(q){ return "https://www.bing.com/search?q=" + encodeURIComponent(q + " noticia") + "&format=rss&setlang=es&cc=ES"; }
 function gnewsUrl(p){
   const r = regionGNews(p.region);
   if (p.kind === "geo") return "https://news.google.com/rss/headlines/section/geo/" + encodeURIComponent(p.geo) + "?hl="+r.hl+"&gl="+r.gl+"&ceid="+r.ceid;
@@ -237,6 +239,7 @@ async function traerConInfo(feed) {
 function postProceso(res, feed) {
   res.items.forEach(it => {
     it._fid = feed.id;
+    if (feed.termino) it._termino = true;
     if (feed.local) it.tema = temaLocal(it, feed);
     if (!feed.termino && it.tema !== "deportes" && (DEPORTES_URL_RE.test(it.url || "") || DEPORTES_RE.test(it.titulo + " " + (it.texto || "")))) it.tema = "deportes";
   });
@@ -259,6 +262,7 @@ async function construir(sel) {
   }));
   const feedsTermino = terminos.filter(Boolean).slice(0, 8).map(t => ({
     url: bingUrl({ q:'"'+t.replace(/"/g,"")+'"', region:"ES" }),
+    alts: [bingUrl({ q: t.replace(/"/g,""), region:"ES" }), bingWebUrl('"'+t.replace(/"/g,"")+'"')],   // sin comillas, y luego la web entera
     tema: t, fuente: null, dynamic: true, termino: true,
   }));
 
@@ -285,7 +289,7 @@ async function construir(sel) {
 
   // ventana de tiempo
   const limite = Date.now() - VENTANA_HORAS * 3600 * 1000;
-  let recientes = items.filter(i => i.ts >= limite);
+  let recientes = items.filter(i => i.ts >= limite || i._termino);   // lo que buscas tú: aunque sea de hace años
   if (recientes.length < 8) recientes = items; // si hay pocas, relaja el filtro
 
   // dedupe por título normalizado exacto
@@ -345,7 +349,7 @@ async function construir(sel) {
     items: repartidas.slice(0, MAX_ITEMS).map(i => ({
       tema: i.tema, tono: i.tono, peso: i.peso, rel: i.rel,
       titulo: i.titulo, texto: i.texto, url: i.url,
-      fuentes: [i.fuente], fecha: new Date(i.ts).toISOString(),
+      fuentes: [i.fuente], fecha: new Date(i.ts).toISOString(), antigua: !!i._termino && i.ts < limite,
     })),
   };
 }
