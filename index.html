@@ -32,14 +32,12 @@
   body{
     font-family:var(--serif); line-height:1.62; color:var(--text);
     background-color:var(--bg);
-    /* imagen de papel fija a pantalla completa + un velo suave para que el texto se lea bien */
-    background-image:
-      linear-gradient(rgba(243,238,224,0.55), rgba(243,238,224,0.55)),
-      url("fondo.webp");
-    background-size:cover, cover;
-    background-position:center, center;
-    background-repeat:no-repeat, no-repeat;
-    background-attachment:fixed, fixed;
+    /* imagen de papel nítida, fija a pantalla completa */
+    background-image:url("fondo.webp");
+    background-size:cover;
+    background-position:center;
+    background-repeat:no-repeat;
+    background-attachment:fixed;
     padding:max(env(safe-area-inset-top),18px) 0 120px;
     -webkit-font-smoothing:antialiased;
   }
@@ -348,7 +346,7 @@
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "16";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "17";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -468,6 +466,24 @@ function cacheSet(url, campo, valor){
 const STOP = new Set("de la el los las un una unos unas y o a en con por para su sus al del lo le les se que como mas más este esta estos estas ante tras sobre entre hasta desde muy ya no si sí ha han hay son fue era".split(" "));
 function normTitulo(t){ return (t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9ñ ]/g," ").replace(/\s+/g," ").trim(); }
 function clavesTitulo(t){ return normTitulo(t).split(" ").filter(w=>w.length>3 && !STOP.has(w)); }
+function bigramasTitulo(t){ const w=clavesTitulo(t), s=new Set(); for(let k=0;k<w.length-1;k++) s.add(w[k]+" "+w[k+1]); return s; }
+// ¿son la misma noticia? (comparten un bigrama del titular, p. ej. un nombre propio, o muchas palabras clave)
+function mismaNoticia(a, b){
+  const ba=bigramasTitulo(a.titulo||""), bb=bigramasTitulo(b.titulo||"");
+  for(const x of ba) if(bb.has(x)) return true;
+  const ka=new Set(clavesTitulo((a.titulo||"")+" "+(a.texto||""))), kb=clavesTitulo((b.titulo||"")+" "+(b.texto||""));
+  let c=0; for(const w of kb) if(ka.has(w)) c++;
+  const menor=Math.min(ka.size, kb.length)||1;
+  return c>=4 || c/menor>=0.5;
+}
+// reclasificación por contenido: una noticia "genérica" (españa/internacional) que en realidad es deportiva
+const DEPORTES_RE=/\b(f[uú]tbol|gol(es|azo)?|liga|champions|baloncesto|tenis|f[oó]rmula 1|motogp|bernab[eé]u|camp nou|osasuna|barça|madrid|atl[eé]tico|sevilla|betis|valencia|partido|derbi|entrenador|fichaj|alineaci|marcador|penalti|clasificaci[oó]n|mundial de|copa del rey|balon de oro|vinicius|mbapp|messi|cristiano)\b/i;
+function temaEfectivo(it){
+  if(it.tema==="españa"||it.tema==="internacional"||it.tema==="argentina"){
+    if(DEPORTES_RE.test((it.titulo||"")+" "+(it.texto||""))) return "deportes";
+  }
+  return it.tema;
+}
 let VISTAS = (()=>{ try{ return store.get("loesencial_vistas", {}); }catch(e){ return {}; } })();
 function podarVistas(){
   // conservar solo los últimos 10 días
@@ -708,6 +724,9 @@ const CONTINUA = [
   "Y como quien sigue una serie, esto continúa:",
 ];
 function generarGuion(){
+  // tema EFECTIVO: reclasifica por contenido (p. ej. fútbol en portada de España -> deportes),
+  // así el filtro respeta "deportes desactivado" aunque el feed la etiquetara como españa.
+  NOTICIAS.forEach(n => { n.tema = temaEfectivo(n); });
   let items = NOTICIAS.filter(n => cfg.intereses.includes(n.tema));
   if(cfg.noAmargues) items = items.filter(n => n.tono!=="negativa" && !esSensible((n.titulo||"")+" "+(n.texto||"")));
   // FEATURE 3: fuera las que ya salieron en días anteriores (anti-repetición)
@@ -718,32 +737,39 @@ function generarGuion(){
     items.forEach(it => { if(!it.cont && seguimientoDe(it)) it.cont = pick(CONTINUA); });
   }
   items.sort((a,b)=>b.rel-a.rel);
-  // REPARTO EQUILIBRADO: por rondas, una noticia de cada tema por vuelta, para que ningún
-  // tema (p. ej. Argentina) acapare el informativo. Cada tema va ordenado por relevancia.
+  // REPARTO EQUILIBRADO con CUPO por tema: por rondas, una noticia de cada tema por vuelta,
+  // y como mucho "cupo" por tema, para que ninguno (p. ej. Argentina) acapare el informativo.
   const porTema = {};
   items.forEach(it=>{ (porTema[it.tema] = porTema[it.tema]||[]).push(it); });
   Object.values(porTema).forEach(a=> a.sort((x,y)=>y.rel-x.rel));
   const temasRot = Object.keys(porTema).sort((a,b)=> (porTema[b][0]?.rel||0)-(porTema[a][0]?.rel||0));
+  const objetivo = cfg.soloImportante ? 3 : Math.max(temasRot.length, Math.round(cfg.dur*150/55));
+  const cupo = cfg.soloImportante ? 1 : Math.max(2, Math.ceil(objetivo / Math.max(1,temasRot.length)));
+  const tomadas = {};
   const orden = [];
   let quedan = true;
-  while(quedan){
+  while(quedan && orden.length < objetivo){
     quedan = false;
-    for(const t of temasRot){ const a=porTema[t]; if(a.length){ orden.push(a.shift()); quedan=true; } }
+    for(const t of temasRot){
+      if((tomadas[t]||0) >= cupo) continue;
+      const a = porTema[t];
+      if(a.length){ orden.push(a.shift()); tomadas[t]=(tomadas[t]||0)+1; quedan=true; }
+    }
   }
 
-  let sel;
+  let items2;
   if(cfg.soloImportante){
-    sel = orden.slice(0,3);
+    items2 = orden.slice(0,3);
   } else {
     const budget = cfg.dur * 150;            // ~150 palabras habladas por minuto
-    sel=[]; let w=0;
+    items2=[]; let w=0;
     for(const it of orden){
-      sel.push(it);
+      items2.push(it);
       w += (it.texto+" "+(it.ctx||"")).split(/\s+/).length;
       if(w>=budget) break;
     }
   }
-  items = sel;
+  items = items2;
 
   // agrupar por tema: todas las de España juntas, luego tecnología, etc.
   const ordenTema = Object.keys(TEMAS);
@@ -1039,12 +1065,13 @@ async function cargarNoticias(){
     const data = await res.json();
     const arr = Array.isArray(data) ? data : (data.items||[]);
     if(!arr.length) throw new Error("sin noticias");
-    const vistos = new Set();
-    NOTICIAS = arr.map(mapItem).filter(it => {
-      if(!it) return false;
-      const k = it.titulo.toLowerCase().slice(0,40);
-      if(vistos.has(k)) return false; vistos.add(k); return true;
-    });
+    const crudas = arr.map(mapItem).filter(Boolean);
+    // dedupe por bigramas/palabras clave: quita la misma noticia aunque venga de otro periódico
+    NOTICIAS = [];
+    for(const it of crudas){
+      if(NOTICIAS.some(prev => mismaNoticia(prev, it))) continue;
+      NOTICIAS.push(it);
+    }
     if(!NOTICIAS.length) throw new Error("todo filtrado");
     render();
   }catch(e){
