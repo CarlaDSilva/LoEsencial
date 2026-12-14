@@ -15,7 +15,7 @@
  * Los feeds que fallen se ignoran solos, así que puedes probar URLs sin miedo.
  */
 
-const WORKER_VER = "15-titular";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
+const WORKER_VER = "16-dedupe";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
 
 const FEEDS = [
   { id:"bbc",            url: "https://feeds.bbci.co.uk/mundo/rss.xml",                                  tema: "internacional",  fuente: "BBC Mundo",        grupo: "Internacional" },
@@ -216,22 +216,30 @@ async function construir(sel) {
   // dedupe SEMÁNTICO: misma historia aunque el titular cambie entre periódicos.
   // Se comparan las palabras clave (quitando vacías); si dos comparten muchas, es la misma noticia.
   const STOP_DD = new Set("de la el los las un una unos unas y o a en con por para su sus al del lo le les se que como mas más este esta estos estas ante tras sobre entre hasta desde muy ya no si sí ha han hay son fue era tras durante quien también fue".split(" "));
-  const claves = (t) => {
-    const set = new Set();
-    (t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9ñ ]/g," ").split(/\s+/)
-      .forEach(w => { if (w.length > 4 && !STOP_DD.has(w)) set.add(w); });
+  const palabras = (t) => (t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")
+      .replace(/[^a-z0-9ñ ]/g," ").split(/\s+/).filter(w => w.length > 3 && !STOP_DD.has(w));
+  const claves = (t) => new Set(palabras(t));
+  // bigramas del TÍTULO (pares de palabras seguidas): "pasqual maragall" es una firma casi única de la historia
+  const bigramas = (t) => {
+    const w = palabras(t), set = new Set();
+    for (let k = 0; k < w.length - 1; k++) set.add(w[k] + " " + w[k+1]);
     return set;
   };
   const dedup = [];
   for (const i of unicos) {
     i._kw = claves(i.titulo + " " + (i.texto || ""));
+    i._bg = bigramas(i.titulo);
     let dup = false;
     for (const j of dedup) {
+      // 1) ¿comparten un bigrama del titular? (p. ej. un nombre propio) -> misma historia
+      let bigComun = false;
+      for (const b of i._bg) if (j._bg.has(b)) { bigComun = true; break; }
+      if (bigComun) { dup = true; break; }
+      // 2) o comparten bastantes palabras clave
       let comunes = 0;
       for (const w of i._kw) if (j._kw.has(w)) comunes++;
       const menor = Math.min(i._kw.size, j._kw.size) || 1;
-      // misma historia si comparten >=5 palabras clave o más de la mitad de las de la noticia más corta
-      if (comunes >= 5 || comunes / menor >= 0.55) { dup = true; break; }
+      if (comunes >= 4 || comunes / menor >= 0.5) { dup = true; break; }
     }
     if (!dup) dedup.push(i);
   }

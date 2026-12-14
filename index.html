@@ -32,13 +32,14 @@
   body{
     font-family:var(--serif); line-height:1.62; color:var(--text);
     background-color:var(--bg);
-    /* efecto papel de periódico: finas columnas verticales + renglones + grano de tinta */
+    /* imagen de papel fija a pantalla completa + un velo suave para que el texto se lea bien */
     background-image:
-      repeating-linear-gradient(90deg, rgba(70,48,34,0.045) 0 1px, transparent 1px 46px),
-      repeating-linear-gradient(0deg, rgba(70,48,34,0.028) 0 1px, transparent 1px 28px),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.68'/%3E%3C/svg%3E");
-    background-size:46px 100%, 100% 28px, 180px 180px;
-    background-blend-mode:multiply, multiply, overlay;
+      linear-gradient(rgba(243,238,224,0.55), rgba(243,238,224,0.55)),
+      url("fondo.webp");
+    background-size:cover, cover;
+    background-position:center, center;
+    background-repeat:no-repeat, no-repeat;
+    background-attachment:fixed, fixed;
     padding:max(env(safe-area-inset-top),18px) 0 120px;
     -webkit-font-smoothing:antialiased;
   }
@@ -347,7 +348,7 @@
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "15";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "16";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -425,8 +426,8 @@ const HIDE = new Set(["internacional","politica","sucesos"]);
 const TONO_COLOR = { positiva:"var(--pos)", neutra:"var(--neu)", negativa:"var(--neg)" };
 const TONO_LABEL = { positiva:"Positiva", neutra:"Neutra", negativa:"Negativa" };
 const DUR_BLOCKS_DEPRECATED = null;
-const CONNECTORS = ["", "Cambiamos de tema.", "En otro orden de cosas.", "Seguimos.", "Mientras tanto.", "Y antes de cerrar,", "Pasamos a otra cosa.", "Por otra parte.", "Vamos con lo siguiente.", "Seguimos con el repaso.", "Y además,", "En paralelo,", "Cambiando de asunto,", "Continuamos."];
-const CONNECTORS_IRONIA = ["", "Cómo no, otra cosa más.", "Por si te faltaban motivos,", "Atención, que viene una de las buenas.", "Y mientras nadie miraba,", "Para rematar la función,", "Agárrate, que hay más.", "Y la cosa no acaba ahí.", "Siguiente parada del despropósito.", "Porque un día da para mucho,", "Y como no podía ser de otra forma,", "Lo próximo tampoco tiene desperdicio.", "Tranquila, que todavía hay,", "Y ahora, lo que nadie pidió:"];
+const CONNECTORS = ["", "Cambiamos de tema.", "En otro orden de cosas.", "Seguimos.", "Mientras tanto.", "Y antes de cerrar,", "Pasamos a otra cosa.", "Por otra parte.", "Vamos con lo siguiente.", "Seguimos con el repaso.", "Y además,", "En paralelo,", "Cambiando de asunto,", "Continuamos.", "Vamos con otro asunto.", "Dejamos esto y seguimos.", "En otro frente,", "Pasando de página,", "También hoy,", "Siguiente titular.", "Y no es lo único.", "Damos paso a lo que sigue.", "Por otro lado,", "A continuación,", "Cambiamos de tercio.", "Y seguimos sumando.", "Toca lo siguiente.", "Abrimos otro tema."];
+const CONNECTORS_IRONIA = ["", "Cómo no, otra cosa más.", "Por si te faltaban motivos,", "Atención, que viene una de las buenas.", "Y mientras nadie miraba,", "Para rematar la función,", "Agárrate, que hay más.", "Y la cosa no acaba ahí.", "Siguiente parada del despropósito.", "Porque un día da para mucho,", "Y como no podía ser de otra forma,", "Lo próximo tampoco tiene desperdicio.", "Tranquila, que todavía hay,", "Y ahora, lo que nadie pidió:", "Sujétame el café, que viene otra.", "Por si esto fuera poco,", "Y en el departamento de 'no me lo creo',", "Cambiamos de circo, mismos payasos.", "Más madera, que es la actualidad.", "Y como quien no quiere la cosa,", "Atención al siguiente número.", "Porque parar sería demasiado fácil,", "Y aquí no se salva nadie:", "Siguiente, que hay cola.", "Lo que viene tampoco defrauda.", "Y para seguir animando la mañana,", "Ojo, que esto da para nota.", "Y cómo olvidarse de esto:"];
 
 /* ====== estado ====== */
 const store = {
@@ -533,7 +534,15 @@ const FIRMAS = {
     `Hoy es {F}. Esto es ${NOMBRE}, con los hechos y poco más.`,
     `{F}. ${NOMBRE} al habla. Empezamos con lo importante.`,
     `Buenos días. {F}. En ${NOMBRE}, la jornada resumida en lo que cuenta.`,
-    `{F}. Aquí ${NOMBRE}. Lo esencial de hoy, sin rodeos.`
+    `{F}. Aquí ${NOMBRE}. Lo esencial de hoy, sin rodeos.`,
+    `{F}. Abre ${NOMBRE}. Lo que necesita saber para empezar el día.`,
+    `Buenos días. {F}. Comenzamos con el resumen de la actualidad en ${NOMBRE}.`,
+    `{F}. Esto es ${NOMBRE}: la jornada, con rigor y sin adornos.`,
+    `Hoy, {F}. En ${NOMBRE} repasamos los hechos del día.`,
+    `{F}. ${NOMBRE} comienza. Lo relevante, ordenado y al grano.`,
+    `Buenos días. Es {F}. Aquí tiene su informativo diario, ${NOMBRE}.`,
+    `{F}. Damos paso a la actualidad en ${NOMBRE}.`,
+    `{F}. Esto es ${NOMBRE}, su cita con lo que ha pasado hoy.`
   ],
   calmado:[
     `Buenos días. {F}. Esto es ${NOMBRE}: lo que ha pasado hoy, con calma y sin el ruido de costumbre.`,
@@ -543,7 +552,15 @@ const FIRMAS = {
     `{F}. Aquí ${NOMBRE}. Sin agobios: solo lo que necesitas saber.`,
     `Hola. Hoy es {F}. ${NOMBRE} te pone al día sin estridencias.`,
     `{F}. Bienvenida a ${NOMBRE}. Vamos despacio, pero vamos.`,
-    `Buenos días. {F}. En ${NOMBRE}, la actualidad a un ritmo que se disfruta.`
+    `Buenos días. {F}. En ${NOMBRE}, la actualidad a un ritmo que se disfruta.`,
+    `{F}. Tómate un momento. Esto es ${NOMBRE}, el día sin prisas.`,
+    `Hola, buenas. {F}. ${NOMBRE} te acompaña con las noticias, con calma.`,
+    `{F}. Aquí ${NOMBRE}: lo que pasa hoy, contado con serenidad.`,
+    `Buenos días. {F}. Empezamos tranquilos en ${NOMBRE}.`,
+    `{F}. Esto es ${NOMBRE}. Hoy, sin ruido y a tu ritmo.`,
+    `Hola. Es {F}. ${NOMBRE} te resume el día para que empieces en calma.`,
+    `{F}. Bienvenida. En ${NOMBRE} dejamos fuera el ruido y nos quedamos con lo esencial.`,
+    `Buenos días. {F}. Un repaso tranquilo a la actualidad, en ${NOMBRE}.`
   ],
   analitico:[
     `{F}. Esto es ${NOMBRE}. Hoy no solo te cuento qué ha pasado, sino por qué importa.`,
@@ -553,7 +570,15 @@ const FIRMAS = {
     `Buenos días. {F}. ${NOMBRE} te da los hechos y el porqué de cada uno.`,
     `{F}. Esto es ${NOMBRE}. Hoy conectamos los puntos del día.`,
     `{F}. Bienvenida a ${NOMBRE}: menos ruido, más contexto.`,
-    `Hoy es {F}. En ${NOMBRE}, la actualidad explicada, no solo contada.`
+    `Hoy es {F}. En ${NOMBRE}, la actualidad explicada, no solo contada.`,
+    `{F}. ${NOMBRE} empieza. Hoy entendemos qué se mueve y por qué.`,
+    `Buenos días. {F}. Analizamos el día en ${NOMBRE}, sin quedarnos en la superficie.`,
+    `{F}. Aquí ${NOMBRE}: los hechos, su contexto y lo que viene después.`,
+    `{F}. En ${NOMBRE} no basta con qué pasó; vemos qué significa.`,
+    `Buenos días. {F}. ${NOMBRE} te ayuda a leer entre líneas la actualidad.`,
+    `{F}. Esto es ${NOMBRE}. Hoy separamos el dato del humo.`,
+    `{F}. Comienza ${NOMBRE}: la jornada, con lupa.`,
+    `Hoy, {F}. En ${NOMBRE} ponemos cada noticia en su sitio.`
   ],
   ligero:[
     `¡Buenas! {F}. Esto es ${NOMBRE}: el día en versión fácil de digerir.`,
@@ -563,7 +588,15 @@ const FIRMAS = {
     `{F}. Aquí ${NOMBRE}: lo que pasa, ligerito y al grano.`,
     `¡Hey! Hoy es {F}. Esto es ${NOMBRE}, para enterarte sin esfuerzo.`,
     `{F}. ${NOMBRE} en marcha. El día, fácil y sin dramas.`,
-    `¡Buenas! {F}. En ${NOMBRE}, la actualidad con una sonrisa.`
+    `¡Buenas! {F}. En ${NOMBRE}, la actualidad con una sonrisa.`,
+    `¡Hola! {F}. ${NOMBRE} te pone al día en un periquete.`,
+    `{F}. Esto es ${NOMBRE}: noticias frescas y sin complicaciones.`,
+    `¡Buenos días! {F}. Vamos al lío con ${NOMBRE}, que es un momentito.`,
+    `{F}. Aquí ${NOMBRE}, tu resumen del día en modo fácil.`,
+    `¡Qué tal! {F}. ${NOMBRE} arranca con lo mejor y lo justo.`,
+    `{F}. En ${NOMBRE} te lo contamos rapidito y claro.`,
+    `¡Buenas! Hoy es {F}. ${NOMBRE}: el día, sin rollos.`,
+    `{F}. ${NOMBRE} al aparato. Enterarte nunca fue tan fácil.`
   ],
   ironico:[
     `Buenos días, si es que lo son. {F}. Esto es ${NOMBRE}: las noticias de hoy, con el ruido retirado y algo de mala leche.`,
@@ -573,7 +606,15 @@ const FIRMAS = {
     `Un día más, cómo no. {F}. Esto es ${NOMBRE}: el mundo, resumido y con retintín.`,
     `{F}. Aquí ${NOMBRE}. Hoy el planeta ha vuelto a hacer de las suyas; te lo cuento.`,
     `Buenos días, en teoría. {F}. ${NOMBRE} te pone al día, con su puntito.`,
-    `{F}. Bienvenida a ${NOMBRE}: las noticias, sin postureo y con una ceja arriba.`
+    `{F}. Bienvenida a ${NOMBRE}: las noticias, sin postureo y con una ceja arriba.`,
+    `Y aquí seguimos. {F}. Esto es ${NOMBRE}: la realidad, que no descansa ni un día.`,
+    `{F}. ${NOMBRE} reporta. Spoiler: el mundo sigue siendo un sitio curioso.`,
+    `Despierta, que hay titulares. {F}. ${NOMBRE}, con lo que pasó y lo que nos faltaba.`,
+    `{F}. Aquí ${NOMBRE}: la actualidad, con su pizca de absurdo incluida.`,
+    `Buenas, valientes. {F}. ${NOMBRE} te cuenta el día, sin edulcorar.`,
+    `{F}. ${NOMBRE} abre el chiringuito informativo. Agárrate.`,
+    `Lo prometido es deuda. {F}. Esto es ${NOMBRE}: noticias y alguna que otra mirada de reojo.`,
+    `{F}. En ${NOMBRE}, la jornada tal cual fue, con el sarcasmo justo.`
   ]
 };
 const CIERRES = {
@@ -583,7 +624,13 @@ const CIERRES = {
     "Cerramos el informativo. Que tenga un buen día.",
     "Y con esto terminamos. Hasta mañana.",
     "Fin del informativo. Le esperamos mañana.",
-    "Hemos terminado por hoy. Que vaya bien la jornada."
+    "Hemos terminado por hoy. Que vaya bien la jornada.",
+    "Hasta aquí lo esencial de hoy. Nos vemos mañana.",
+    "Concluye el repaso del día. Buenos días.",
+    "Eso es cuanto hay que saber hoy. Gracias por escuchar.",
+    "Cerramos. Mañana, más actualidad. Que descanse.",
+    "Fin de la jornada informativa. Hasta la próxima.",
+    "Con esto queda cubierto el día. Buen día."
   ],
   calmado:[
     "Y hasta aquí, sin agobios. Mañana habrá más. Cuídate.",
@@ -591,7 +638,13 @@ const CIERRES = {
     "Fin del repaso. Ya estás al día; lo demás puede esperar. Buen día.",
     "Hasta aquí. Respira hondo y disfruta del día. Mañana más.",
     "Cerramos con calma. Nos escuchamos mañana, sin prisa.",
-    "Ya estás al corriente. Cuídate y hasta mañana."
+    "Ya estás al corriente. Cuídate y hasta mañana.",
+    "Y con esto, al día. Que tengas una jornada tranquila.",
+    "Hasta aquí lo importante. Lo demás, poco a poco. Cuídate.",
+    "Eso es todo. Tómate tu tiempo; mañana seguimos.",
+    "Fin por hoy. Que el día te trate bien.",
+    "Cerramos suave. Nos vemos mañana, sin correr.",
+    "Ya lo sabes todo lo esencial. Disfruta del día."
   ],
   analitico:[
     "Hasta aquí las claves de hoy. Mañana veremos cómo evoluciona. Buen día.",
@@ -599,7 +652,13 @@ const CIERRES = {
     "Cerramos. Con esto tienes el mapa del día. Hasta mañana.",
     "Hasta aquí el análisis de hoy. Seguiremos la pista a lo que queda abierto.",
     "Con esto ya tienes el contexto. Mañana, lo que venga. Buen día.",
-    "Fin. Te dejo con los datos y sus porqués. Hasta mañana."
+    "Fin. Te dejo con los datos y sus porqués. Hasta mañana.",
+    "Hasta aquí lo que se mueve y hacia dónde. Nos vemos mañana.",
+    "Cerramos el análisis. Quedan hilos abiertos; los seguiremos.",
+    "Eso es el día explicado. Mañana, la siguiente pieza.",
+    "Con esto entiendes la jornada. Hasta mañana.",
+    "Fin del repaso con lupa. Seguimos mañana.",
+    "Ya tienes el porqué de cada titular. Buen día."
   ],
   ligero:[
     "¡Y ya está! Sin dramas. Mañana más. ¡Que vaya bien!",
@@ -607,7 +666,13 @@ const CIERRES = {
     "Fin. Ya puedes presumir de estar informada. ¡Hasta mañana!",
     "¡Listo! Día al día en un momento. ¡Hasta mañana!",
     "Y hasta aquí, cortito y al pie. ¡Que vaya genial!",
-    "¡Hecho! Ya estás al tanto. Nos vemos mañana."
+    "¡Hecho! Ya estás al tanto. Nos vemos mañana.",
+    "¡Y fuera! Ya lo sabes todo. ¡Que te cunda el día!",
+    "Eso es todo, amiga. ¡Mañana más y mejor!",
+    "¡Pim pam! Día resuelto. Nos vemos mañana.",
+    "Y con esto, a vivir. ¡Hasta mañana!",
+    "¡Terminamos! Ligero y al grano, como a ti te gusta.",
+    "Ya está el resumen. ¡Que tengas un día estupendo!"
   ],
   ironico:[
     "Y eso es todo. El mundo girará igual lo escuches o no, pero ahora estás informada. Hasta mañana.",
@@ -615,7 +680,13 @@ const CIERRES = {
     "Cerramos. Ya tienes munición para las conversaciones de hoy. Adiós.",
     "Fin. La realidad seguirá ahí mañana, puntual y sin avisar. Hasta entonces.",
     "Y con esto te suelto. El caos seguirá; yo también, mañana. Cuídate.",
-    "Hasta aquí la función de hoy. Mañana, nuevo capítulo del culebrón. Adiós."
+    "Hasta aquí la función de hoy. Mañana, nuevo capítulo del culebrón. Adiós.",
+    "Eso es cuanto el mundo ha dado de sí hoy. No es poco. Hasta mañana.",
+    "Cerramos el parte. Mañana habrá más; siempre lo hay. Descansa.",
+    "Y hasta aquí. Ya estás informada; ahora finge sorpresa en la comida. Adiós.",
+    "Fin. El planeta seguirá a lo suyo; nosotros, mañana. Cuídate.",
+    "Se acabó por hoy. Mañana, otra ronda de titulares imposibles. Hasta entonces.",
+    "Y con esto cierro. Que el absurdo te pille informada. Adiós."
   ]
 };
 
@@ -628,6 +699,13 @@ const CONTINUA = [
   "Volvemos sobre un asunto conocido:",
   "Actualización de algo que ya venía de atrás:",
   "Retomamos un tema de estos días:",
+  "Más sobre una historia que ya seguíamos:",
+  "Lo que contamos hace poco tiene novedades:",
+  "Seguimos la pista a un tema de la semana:",
+  "Esto enlaza con algo que ya sonó por aquí:",
+  "Capítulo nuevo de una historia conocida:",
+  "Vuelve a la actualidad un asunto reciente:",
+  "Y como quien sigue una serie, esto continúa:",
 ];
 function generarGuion(){
   let items = NOTICIAS.filter(n => cfg.intereses.includes(n.tema));
@@ -640,12 +718,18 @@ function generarGuion(){
     items.forEach(it => { if(!it.cont && seguimientoDe(it)) it.cont = pick(CONTINUA); });
   }
   items.sort((a,b)=>b.rel-a.rel);
-  // selección con variedad: primero la mejor de cada tema, luego rellena por relevancia
+  // REPARTO EQUILIBRADO: por rondas, una noticia de cada tema por vuelta, para que ningún
+  // tema (p. ej. Argentina) acapare el informativo. Cada tema va ordenado por relevancia.
   const porTema = {};
   items.forEach(it=>{ (porTema[it.tema] = porTema[it.tema]||[]).push(it); });
-  const ronda1 = Object.values(porTema).map(arr=>arr.shift()).sort((a,b)=>b.rel-a.rel);
-  const resto = [].concat(...Object.values(porTema)).sort((a,b)=>b.rel-a.rel);
-  const orden = ronda1.concat(resto);
+  Object.values(porTema).forEach(a=> a.sort((x,y)=>y.rel-x.rel));
+  const temasRot = Object.keys(porTema).sort((a,b)=> (porTema[b][0]?.rel||0)-(porTema[a][0]?.rel||0));
+  const orden = [];
+  let quedan = true;
+  while(quedan){
+    quedan = false;
+    for(const t of temasRot){ const a=porTema[t]; if(a.length){ orden.push(a.shift()); quedan=true; } }
+  }
 
   let sel;
   if(cfg.soloImportante){
