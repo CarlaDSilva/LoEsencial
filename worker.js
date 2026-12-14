@@ -15,7 +15,7 @@
  * Los feeds que fallen se ignoran solos, así que puedes probar URLs sin miedo.
  */
 
-const WORKER_VER = "20-bing";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
+const WORKER_VER = "21-ligero";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
 
 const FEEDS = [
   { id:"bbc",            url: "https://feeds.bbci.co.uk/mundo/rss.xml",                                  tema: "internacional",  fuente: "BBC Mundo",        grupo: "Internacional" },
@@ -31,17 +31,15 @@ const FEEDS = [
   { id:"elpais-cultura", url: "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/cultura/portada",  tema: "cultura",  fuente: "El País Cultura",  grupo: "Ciencia y cultura" },
   { id:"muy",            url: "https://www.muyinteresante.com/feed/",                                    tema: "ciencia",        fuente: "Muy Interesante",  grupo: "Ciencia y cultura", site:"muyinteresante.com", region:"ES" },
   { id:"elpais-economia",url: "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada", tema: "economia", fuente: "El País Economía", grupo: "Economía" },
-  { id:"vigo-concello",  url: "https://hoxe.vigo.org/actualidade/rss.php?lang=cas",                      tema: "vigo",           fuente: "Concello de Vigo",  grupo: "Galicia y Vigo",
-    alts: ["https://hoxe.vigo.org/rss/rss_noticias.php"] },
 
   // --- Prensa local directa (sin Google Noticias). "local": el tema (Vigo, O Morrazo, Bueu, Galicia) sale de la URL y el titular.
   //     "alts": otras direcciones a probar si la primera no da nada. "web": si nada funciona, se busca el mapa de noticias en su robots.txt.
-  { id:"faro",           url: "https://www.farodevigo.es/rss/section/1",                                 tema: "vigo",           fuente: "Faro de Vigo",      grupo: "Galicia y Vigo", local:true,
-    alts: ["https://www.farodevigo.es/rss", "https://www.farodevigo.es/sitemap_news.xml", "https://www.farodevigo.es/sitemap-news.xml"], web:"https://www.farodevigo.es" },
-  { id:"faro-morrazo",   url: "https://www.farodevigo.es/rss/section/morrazo",                           tema: "morrazo",        fuente: "Faro de Vigo (O Morrazo)", grupo: "Galicia y Vigo", local:true, soloMorrazo:true,
-    alts: ["https://www.farodevigo.es/rss", "https://www.farodevigo.es/sitemap_news.xml"], web:"https://www.farodevigo.es" },
-  { id:"lavoz",          url: "https://www.lavozdegalicia.es/rss/vigo.xml",                              tema: "galicia",        fuente: "La Voz de Galicia", grupo: "Galicia y Vigo", local:true,
-    alts: ["https://www.lavozdegalicia.es/index.xml", "https://www.lavozdegalicia.es/sitemap_news.xml"], web:"https://www.lavozdegalicia.es" },
+  { id:"faro",           url: "https://www.farodevigo.es/rss",                                 tema: "vigo",           fuente: "Faro de Vigo",      grupo: "Galicia y Vigo", local:true,
+    alts: ["https://www.farodevigo.es/sitemap_news.xml"] },
+  { id:"faro-morrazo",   url: "https://www.farodevigo.es/rss",                           tema: "morrazo",        fuente: "Faro de Vigo (O Morrazo)", grupo: "Galicia y Vigo", local:true, soloMorrazo:true,
+    alts: [] },
+  { id:"lavoz",          url: "https://www.lavozdegalicia.es/index.xml",                              tema: "galicia",        fuente: "La Voz de Galicia", grupo: "Galicia y Vigo", local:true,
+    alts: [] },
   { id:"diariopo",       url: "https://www.diariodepontevedra.es/rss/",                                  tema: "galicia",        fuente: "Diario de Pontevedra", grupo: "Galicia y Vigo", local:true },
   { id:"atlantico",      url: "https://www.atlantico.net/atlantico_sitemap_google_news.xml",             tema: "vigo",           fuente: "Atlántico",         grupo: "Galicia y Vigo", local:true },
   { id:"nyt",            url: "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",               tema: "internacional",  fuente: "The New York Times (inglés)", grupo: "Internacional" },
@@ -49,7 +47,7 @@ const FEEDS = [
   // --- Argentina: fuentes que pide Carla. Llevan "site" para el respaldo obligatorio por búsqueda. ---
   { id:"clarin",         url: "https://www.clarin.com/rss/lo-ultimo/",                                   tema: "argentina",      fuente: "Clarín",            grupo: "Argentina", site:"clarin.com",     region:"AR" },
   { id:"lanacion",       url: "https://www.lanacion.com.ar/arc/outboundfeeds/rss/?outputType=xml",       tema: "argentina",      fuente: "La Nación",         grupo: "Argentina", site:"lanacion.com.ar",region:"AR" },
-  { id:"infobae",        url: "https://www.infobae.com/arc/outboundfeeds/rss/?outputType=xml",           tema: "argentina",      fuente: "Infobae",           grupo: "Argentina", site:"infobae.com",    region:"AR", web:"https://www.infobae.com" },
+  { id:"infobae",        url: "https://www.infobae.com/arc/outboundfeeds/rss/?outputType=xml",           tema: "argentina",      fuente: "Infobae",           grupo: "Argentina", site:"infobae.com",    region:"AR" },
   { id:"eldiarioar",     url: "https://www.eldiarioar.com/rss/",                                         tema: "argentina",      fuente: "elDiarioAR",        grupo: "Argentina", site:"eldiarioar.com", region:"AR" },
 ];
 
@@ -77,11 +75,11 @@ function gnewsUrl(p){
 }
 const INTERESES_PRESET = {
   argentina:        { label:"Argentina",      tema:"argentina",    kind:"geo",    geo:"Argentina", region:"AR" },
-  mujeres:          { label:"Mujeres",        tema:"mujeres",      kind:"search", bing:"mujeres logra OR primera OR pionera OR récord OR premio", q:"(mujer OR mujeres) (logra OR consigue OR rompe OR primera OR pionera OR récord OR premio OR histórico)", region:"ES", when:"4d" },
+  mujeres:          { label:"Mujeres",        tema:"mujeres",      kind:"search", bing:"primera mujer", q:"(mujer OR mujeres) (logra OR consigue OR rompe OR primera OR pionera OR récord OR premio OR histórico)", region:"ES", when:"4d" },
   medioambiente:    { label:"Medio ambiente", tema:"medioambiente",kind:"search", q:"medio ambiente (España OR Galicia OR clima OR sostenibilidad)", region:"ES", when:"3d" },
   galicia:          { label:"Galicia",        tema:"galicia",      kind:"search", q:"Galicia (site:farodevigo.es OR site:lavozdegalicia.es OR site:diariodepontevedra.es)", region:"ES", when:"2d" },
   vigo:             { label:"Vigo",           tema:"vigo",         kind:"search", q:"Vigo (site:farodevigo.es OR site:lavozdegalicia.es OR site:atlantico.net)", region:"ES", when:"2d" },
-  morrazo:          { label:"O Morrazo",      tema:"morrazo",      kind:"search", q:"(Morrazo OR Cangas OR Moaña OR Bueu) (site:farodevigo.es OR site:lavozdegalicia.es OR site:diariodepontevedra.es)", region:"ES", when:"4d" },
+  morrazo:          { label:"O Morrazo",      tema:"morrazo",      kind:"search", bing:"Morrazo", q:"(Morrazo OR Cangas OR Moaña OR Bueu) (site:farodevigo.es OR site:lavozdegalicia.es OR site:diariodepontevedra.es)", region:"ES", when:"4d" },
   bueu:             { label:"Bueu",           tema:"bueu",         kind:"search", q:"Bueu (site:farodevigo.es OR site:lavozdegalicia.es OR site:diariodepontevedra.es)", region:"ES", when:"6d" },
 };
 
@@ -257,18 +255,18 @@ async function construir(sel) {
 
   const feedsDirectos = FEEDS.filter(f => !fuentesSel || !fuentesSel.length || fuentesSel.includes(f.id));
   const feedsInteres = interesesSel.map(id => INTERESES_PRESET[id]).filter(Boolean).map(p => ({
-    url: gnewsUrl(p), alts: [bingUrl(p)], tema: p.tema, fuente: null, dynamic: true,
+    url: bingUrl(p), tema: p.tema, fuente: null, dynamic: true,
   }));
   const feedsTermino = terminos.filter(Boolean).slice(0, 8).map(t => ({
-    url: gnewsUrl({ kind:"search", q:'"'+t.replace(/"/g,"")+'"', region:"ES", when:"10d" }),
-    alts: [bingUrl({ q:'"'+t.replace(/"/g,"")+'"', region:"ES" })],
+    url: bingUrl({ q:'"'+t.replace(/"/g,"")+'"', region:"ES" }),
     tema: t, fuente: null, dynamic: true,
   }));
 
   const todos = feedsDirectos.concat(feedsInteres, feedsTermino);
   const listas = await Promise.allSettled(todos.map(traer));
   let items = [];
-  for (const l of listas) if (l.status === "fulfilled") items = items.concat(l.value);
+  const POR_FEED = 25;   // las 25 más recientes de cada medio (antes entraban hasta 186 de uno solo)
+  for (const l of listas) if (l.status === "fulfilled") items = items.concat(l.value.sort((a, b) => b.ts - a.ts).slice(0, POR_FEED));
 
   // RESPALDO OBLIGATORIO: si una fuente prioritaria seleccionada (Clarín, La Nación, Infobae,
   // elDiarioAR, Muy Interesante) no aportó nada por su RSS, se buscan sus noticias por Google News.
@@ -276,8 +274,7 @@ async function construir(sel) {
   const faltan = prioSel.filter(f => !items.some(it => it._fid === f.id));
   if (faltan.length) {
     const rescate = await Promise.allSettled(faltan.map(f => traer({
-      url: gnewsUrl({ kind:"search", q:"site:" + f.site, region: f.region || "ES", when:"7d" }),
-      alts: [bingUrl({ q:"site:" + f.site, bing: f.fuente, region: f.region || "ES" })],
+      url: bingUrl({ q:"site:" + f.site, bing: f.fuente, region: f.region || "ES" }),
       tema: f.tema, fuente: f.fuente, dynamic: true, id: f.id,
     })));
     for (const l of rescate) if (l.status === "fulfilled") {
@@ -317,6 +314,7 @@ async function construir(sel) {
     i._bg = bigramas(i.titulo);
     let dup = false;
     for (const j of dedup) {
+      if (j.tema !== i.tema) continue;   // la misma historia casi siempre cae en el mismo tema; ahorra CPU
       // 1) ¿comparten un bigrama del titular? (p. ej. un nombre propio) -> misma historia
       let bigComun = false;
       for (const b of i._bg) if (j._bg.has(b)) { bigComun = true; break; }
@@ -581,7 +579,7 @@ async function handleRequest(request) {
     Object.keys(INTERESES_PRESET).forEach(id => { const p=INTERESES_PRESET[id]; pruebas.push({ id:"int:"+id, fuente:p.label, tema:p.tema, url:gnewsUrl(p) }); });
     const r = await Promise.allSettled(pruebas.map(async p => {
       const pre = INTERESES_PRESET[String(p.id).replace(/^int:/, "")];
-      const f = FEEDS.find(x => x.id === p.id) || { url:p.url, alts: pre ? [bingUrl(pre)] : [], tema:p.tema, fuente:p.fuente, dynamic:true, id:p.id };
+      const f = FEEDS.find(x => x.id === p.id) || { url: pre ? bingUrl(pre) : p.url, tema:p.tema, fuente:p.fuente, dynamic:true, id:p.id };
       try {
         const res = await traerConInfo(f);
         const temas = {}; res.items.forEach(i => { temas[i.tema] = (temas[i.tema]||0) + 1; });
@@ -610,10 +608,12 @@ async function handleRequest(request) {
   let hit = await cache.match(cacheKey);
   if (hit) return hit;
 
-  const data = await construir(sel);
+  let data;
+  try { data = await construir(sel); }
+  catch (e) { return jsonRes({ items: [], error: "construir: " + String(e.message || e).slice(0, 160) }); }
   const res = new Response(JSON.stringify(data), {
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=" + CACHE_SEG, ...cors() },
   });
-  await cache.put(cacheKey, res.clone());
+  try { await cache.put(cacheKey, res.clone()); } catch (e) {}
   return res;
 }

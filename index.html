@@ -356,7 +356,7 @@
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "19";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "20";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -1110,7 +1110,7 @@ async function cargarNoticias(){
     if(!res.ok) throw new Error("HTTP "+res.status);
     const data = await res.json();
     const arr = Array.isArray(data) ? data : (data.items||[]);
-    if(!arr.length) throw new Error("sin noticias");
+    if(!arr.length) throw new Error(data.error || "sin noticias");
     const crudas = arr.map(mapItem).filter(Boolean);
     // dedupe por bigramas/palabras clave: quita la misma noticia aunque venga de otro periódico
     NOTICIAS = dedupe(crudas);
@@ -1119,6 +1119,7 @@ async function cargarNoticias(){
   }catch(e){
     NOTICIAS = DATA.slice(); render();
     $("#nowTitle").textContent = "No se pudo cargar — mostrando ejemplos";
+    if(cfg.dev) $("#nowTitle").textContent += " (" + String(e.message||e).slice(0,80) + ")";   // en modo dev, el motivo
   }
 }
 
