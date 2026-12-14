@@ -15,7 +15,7 @@
  * Los feeds que fallen se ignoran solos, así que puedes probar URLs sin miedo.
  */
 
-const WORKER_VER = "19-locales";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
+const WORKER_VER = "20-bing";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
 
 const FEEDS = [
   { id:"bbc",            url: "https://feeds.bbci.co.uk/mundo/rss.xml",                                  tema: "internacional",  fuente: "BBC Mundo",        grupo: "Internacional" },
@@ -61,6 +61,13 @@ const PRIORITARIAS = FEEDS.filter(f => f.site);
 function regionGNews(region){
   return region === "AR" ? { hl:"es-419", gl:"AR", ceid:"AR:es" } : { hl:"es-ES", gl:"ES", ceid:"ES:es" };
 }
+// Bing Noticias (RSS): respaldo cuando Google Noticias bloquea a Cloudflare (503/429)
+function bingUrl(p){
+  let q = p.bing || p.q || p.geo || "";
+  q = q.replace(/\(?site:[^)]*\)?/gi, "").replace(/\s+/g, " ").trim();     // Bing no necesita los site:
+  const cc = p.region === "AR" ? "AR" : "ES";
+  return "https://www.bing.com/news/search?q=" + encodeURIComponent(q) + "&format=rss&setlang=es&cc=" + cc;
+}
 function gnewsUrl(p){
   const r = regionGNews(p.region);
   if (p.kind === "geo") return "https://news.google.com/rss/headlines/section/geo/" + encodeURIComponent(p.geo) + "?hl="+r.hl+"&gl="+r.gl+"&ceid="+r.ceid;
@@ -70,7 +77,7 @@ function gnewsUrl(p){
 }
 const INTERESES_PRESET = {
   argentina:        { label:"Argentina",      tema:"argentina",    kind:"geo",    geo:"Argentina", region:"AR" },
-  mujeres:          { label:"Mujeres",        tema:"mujeres",      kind:"search", q:"(mujer OR mujeres) (logra OR consigue OR rompe OR primera OR pionera OR récord OR premio OR histórico)", region:"ES", when:"4d" },
+  mujeres:          { label:"Mujeres",        tema:"mujeres",      kind:"search", bing:"mujeres logra OR primera OR pionera OR récord OR premio", q:"(mujer OR mujeres) (logra OR consigue OR rompe OR primera OR pionera OR récord OR premio OR histórico)", region:"ES", when:"4d" },
   medioambiente:    { label:"Medio ambiente", tema:"medioambiente",kind:"search", q:"medio ambiente (España OR Galicia OR clima OR sostenibilidad)", region:"ES", when:"3d" },
   galicia:          { label:"Galicia",        tema:"galicia",      kind:"search", q:"Galicia (site:farodevigo.es OR site:lavozdegalicia.es OR site:diariodepontevedra.es)", region:"ES", when:"2d" },
   vigo:             { label:"Vigo",           tema:"vigo",         kind:"search", q:"Vigo (site:farodevigo.es OR site:lavozdegalicia.es OR site:atlantico.net)", region:"ES", when:"2d" },
@@ -161,13 +168,14 @@ function parseFeed(xml, feed) {
   if (!/<(item|entry)[\s>]/i.test(xml) && /<news:title/i.test(xml)) return parseSitemap(xml, feed);
   const out = [];
   const bloques = xml.match(/<(item|entry)[\s\S]*?<\/(item|entry)>/gi) || [];
+  const esBing = /<News:Source|bing\.com\/news/i.test(xml);   // Bing sí trae una entradilla útil
   for (const b of bloques) {
     let titulo = decode(tag(b, "title"));
     if (!titulo) continue;
     let fuenteItem = feed.fuente;
     if (feed.dynamic) {
       // Google News: cada item trae su medio real en <source>; si no, se intenta sacar del "Título - Medio"
-      const src = decode(tag(b, "source"));
+      const src = decode(tag(b, "source") || tag(b, "News:Source"));
       if (src) fuenteItem = src;
       else { const m = titulo.match(/^(.*)\s[-–]\s([^-–]{2,40})$/); if (m) { titulo = m[1].trim(); fuenteItem = m[2].trim(); } }
       if (fuenteItem && titulo.toLowerCase().endsWith(fuenteItem.toLowerCase())) {
@@ -176,14 +184,17 @@ function parseFeed(xml, feed) {
       if (!fuenteItem) fuenteItem = "Google Noticias";
     }
     // en feeds dinámicos, la <description> suele ser una mezcla de enlaces relacionados: no sirve como resumen
-    let desc = feed.dynamic ? "" : decode(tag(b, "description") || tag(b, "summary") || tag(b, "content"));
+    let desc = (feed.dynamic && !esBing) ? "" : decode(tag(b, "description") || tag(b, "summary") || tag(b, "content"));
     if (desc.length > 220) desc = desc.slice(0, 217).replace(/\s+\S*$/, "") + "…";
     const fechaRaw = decode(tag(b, "pubDate") || tag(b, "updated") || tag(b, "published"));
     const ts = fechaRaw ? Date.parse(fechaRaw) : Date.now();
     const texto = desc && desc.toLowerCase() !== titulo.toLowerCase() ? `${titulo}. ${desc}` : titulo + ".";
+    let enlace = link(b);
+    const mu = enlace.match(/[?&]url=([^&]+)/);
+    if (/bing\.com/.test(enlace) && mu) { try { enlace = decodeURIComponent(mu[1]); } catch (e) {} }
     out.push({
       tema: feed.tema, fuente: fuenteItem, titulo,
-      texto, url: link(b),
+      texto, url: enlace,
       ts: isNaN(ts) ? Date.now() : ts,
       tono: tono(titulo + " " + desc),
       peso: texto.length > 180 ? "heavy" : "light",
@@ -246,10 +257,11 @@ async function construir(sel) {
 
   const feedsDirectos = FEEDS.filter(f => !fuentesSel || !fuentesSel.length || fuentesSel.includes(f.id));
   const feedsInteres = interesesSel.map(id => INTERESES_PRESET[id]).filter(Boolean).map(p => ({
-    url: gnewsUrl(p), tema: p.tema, fuente: null, dynamic: true,
+    url: gnewsUrl(p), alts: [bingUrl(p)], tema: p.tema, fuente: null, dynamic: true,
   }));
   const feedsTermino = terminos.filter(Boolean).slice(0, 8).map(t => ({
     url: gnewsUrl({ kind:"search", q:'"'+t.replace(/"/g,"")+'"', region:"ES", when:"10d" }),
+    alts: [bingUrl({ q:'"'+t.replace(/"/g,"")+'"', region:"ES" })],
     tema: t, fuente: null, dynamic: true,
   }));
 
@@ -265,6 +277,7 @@ async function construir(sel) {
   if (faltan.length) {
     const rescate = await Promise.allSettled(faltan.map(f => traer({
       url: gnewsUrl({ kind:"search", q:"site:" + f.site, region: f.region || "ES", when:"7d" }),
+      alts: [bingUrl({ q:"site:" + f.site, bing: f.fuente, region: f.region || "ES" })],
       tema: f.tema, fuente: f.fuente, dynamic: true, id: f.id,
     })));
     for (const l of rescate) if (l.status === "fulfilled") {
@@ -567,7 +580,8 @@ async function handleRequest(request) {
     const pruebas = FEEDS.map(f => ({ id:f.id, fuente:f.fuente, tema:f.tema, url:f.url }));
     Object.keys(INTERESES_PRESET).forEach(id => { const p=INTERESES_PRESET[id]; pruebas.push({ id:"int:"+id, fuente:p.label, tema:p.tema, url:gnewsUrl(p) }); });
     const r = await Promise.allSettled(pruebas.map(async p => {
-      const f = FEEDS.find(x => x.id === p.id) || { url:p.url, tema:p.tema, fuente:p.fuente, dynamic:true, id:p.id };
+      const pre = INTERESES_PRESET[String(p.id).replace(/^int:/, "")];
+      const f = FEEDS.find(x => x.id === p.id) || { url:p.url, alts: pre ? [bingUrl(pre)] : [], tema:p.tema, fuente:p.fuente, dynamic:true, id:p.id };
       try {
         const res = await traerConInfo(f);
         const temas = {}; res.items.forEach(i => { temas[i.tema] = (temas[i.tema]||0) + 1; });
