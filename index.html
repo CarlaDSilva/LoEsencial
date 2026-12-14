@@ -70,7 +70,10 @@
   .nowmeta .t2{margin-top:2px;}
   .caption{margin-top:14px; padding-top:13px; border-top:1px solid var(--line); font-family:var(--serif); font-size:17px; line-height:1.5; color:var(--text); min-height:1.5em;}
   .caption:empty, .caption[hidden]{display:none;}
-  .caption{max-height:6.2em; overflow-y:auto; position:relative;}
+  .caption{max-height:6.2em; overflow-y:auto; position:relative; scrollbar-width:none; -ms-overflow-style:none; scroll-behavior:smooth;
+    -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 .9em, #000 calc(100% - .9em), transparent 100%);
+            mask-image:linear-gradient(to bottom, transparent 0, #000 .9em, #000 calc(100% - .9em), transparent 100%);}
+  .caption::-webkit-scrollbar{display:none;}
   .caption .w{transition:background-color .12s, color .12s; border-radius:3px; padding:0 1px;}
   .caption .w.now{background:var(--accent); color:#fff;}
 
@@ -311,16 +314,19 @@
         <select class="dur" id="vozSel" style="max-width:58%">
           <option value="es-ES-ElviraNeural">Elvira (España)</option>
           <option value="es-ES-AlvaroNeural">Álvaro (España)</option>
+          <option value="es-ES-XimenaMultilingualNeural">Ximena (España, más natural)</option>
+          <option value="es-ES-TristanMultilingualNeural">Tristán (España, más natural)</option>
           <option value="es-MX-DaliaNeural">Dalia (México)</option>
           <option value="es-MX-JorgeNeural">Jorge (México)</option>
           <option value="es-AR-ElenaNeural">Elena (Argentina)</option>
           <option value="es-AR-TomasNeural">Tomás (Argentina)</option>
-          <option value="es-CO-SalomeNeural">Salomé (Colombia)</option>
           <option value="es-US-PalomaNeural">Paloma (Latino)</option>
           <option value="en-US-AndrewMultilingualNeural|es-AR">Andrew (acento argentino, más natural)</option>
           <option value="en-US-BrianMultilingualNeural|es-AR">Brian (acento argentino, más natural)</option>
           <option value="gl-ES-RoiNeural">Roi (gallego)</option>
           <option value="gl-ES-SabelaNeural">Sabela (gallega)</option>
+          <option value="es-ES-XimenaMultilingualNeural|gl-ES">Ximena (acento gallego, prueba)</option>
+          <option value="es-ES-TristanMultilingualNeural|gl-ES">Tristán (acento gallego, prueba)</option>
         </select>
       </div>
       <div class="vnote" id="vnote"></div>
@@ -363,7 +369,7 @@
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "21";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "22";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -837,7 +843,7 @@ function generarGuion(){
   const cierre = pick(CIERRES[key]);
 
   // FEATURE 3: registrar lo emitido hoy (solo noticias reales), para no repetirlo mañana
-  if(cfg.workerUrl){ items.forEach(registrarVista); guardarVistas(); }
+  // (las noticias se marcan como oídas al sonar, en marcarOida(); no al mostrarse)
 
   return { firma, items, resumen, cierre, cuenta };
 }
@@ -869,7 +875,7 @@ function render(){
     const el = document.createElement("div");
     el.className = "seg" + (opts.special?" special":"");
     el.innerHTML = html;
-    const seg = { el, text, rate, key: opts.key || ("pos"+SEGMENTS.length) };
+    const seg = { el, text, rate, key: opts.key || ("pos"+SEGMENTS.length), item: opts.item || null };
     el.addEventListener("click", ()=>jumpTo(SEGMENTS.indexOf(seg)));
     const histbtn = el.querySelector(".histbtn"), histbox = el.querySelector(".histbox");
     if(histbtn && histbox){
@@ -940,7 +946,7 @@ function render(){
     if(it.extra) html += `<div class="deep open"><span class="lbl">Contexto</span>${it.extra}<button class="hear" type="button">${ICON_HEAR}Escuchar</button></div>`;
     else if(expl) html += `<div class="deep open" data-loaded="1"><span class="lbl">Contexto</span>${expl}<button class="hear" type="button">${ICON_HEAR}Escuchar</button></div>`;
     else if(askable) html += `<div class="deep"><span class="lbl">Contexto</span><span class="cargando">Pulsa "Contexto" y te lo explican en breve.</span></div>`;
-    mk(html, spoken, tasaPara(it), {askable, key:it.id, extra:it.extra||expl, fetchText:(it.titulo?it.titulo+". ":"")+(it.descBruta||it.texto), fetchUrl:it.url}, gitems);
+    mk(html, spoken, tasaPara(it), {askable, key:it.id, item:it, extra:it.extra||expl, fetchText:(it.titulo?it.titulo+". ":"")+(it.descBruta||it.texto), fetchUrl:it.url}, gitems);
   });
 
   mk(`<div class="head"><span class="marker">Cierre</span></div><div class="body">${g.cierre}</div>`,
@@ -1249,7 +1255,15 @@ function cargarVoces(){
 }
 if(window.speechSynthesis){ cargarVoces(); speechSynthesis.onvoiceschanged = cargarVoces; }
 
+// Una noticia cuenta como "ya oída" solo cuando empieza a sonar (antes contaba con solo aparecer en pantalla,
+// así que si abrías la app y no la escuchabas, al día siguiente esas noticias ya no salían).
+function marcarOida(i){
+  const s = SEGMENTS[i];
+  if(!s || !s.item || !cfg.workerUrl || s.oida) return;
+  s.oida = true; registrarVista(s.item); guardarVistas();
+}
 function setLive(i){
+  marcarOida(i);
   SEGMENTS.forEach((s,k)=>{
     s.el.classList.toggle("live", k===i);
     s.el.classList.toggle("spoken", k>-1 && k<i);
@@ -1488,7 +1502,7 @@ function poblarSelectorVoces(){
     if(voz && v.voiceURI===voz.voiceURI) o.selected=true; sel.appendChild(o); });
 }
 { const sel=$("#voiceSel"); if(sel) sel.onchange=()=>{ cfg.voiceURI=sel.value; voz=voices.find(v=>v.voiceURI===cfg.voiceURI)||voz; save(); }; }
-{ const vs=$("#vozSel"); if(vs){ if(!/^(es-|gl-|en-US-\w+Multilingual)/.test(cfg.vozIA||"")){ cfg.vozIA="es-ES-ElviraNeural"; save(); } vs.value=cfg.vozIA; vs.onchange=()=>{ cfg.vozIA=vs.value; iaB64={}; iaSegs=[]; iaPos=0; save(); }; } }
+{ const vs=$("#vozSel"); if(vs){ if(!/^(es-|gl-|en-US-\w+Multilingual)/.test(cfg.vozIA||"") || cfg.vozIA==="es-CO-SalomeNeural"){ cfg.vozIA="es-ES-ElviraNeural"; save(); } vs.value=cfg.vozIA; vs.onchange=()=>{ cfg.vozIA=vs.value; iaB64={}; iaSegs=[]; iaPos=0; save(); }; } }
 poblarSelectorVoces();
 
 const speed=$("#speed"), speedVal=$("#speedVal");

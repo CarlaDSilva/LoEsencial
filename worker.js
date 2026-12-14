@@ -15,7 +15,7 @@
  * Los feeds que fallen se ignoran solos, así que puedes probar URLs sin miedo.
  */
 
-const WORKER_VER = "22-voces";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
+const WORKER_VER = "23-voces";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
 
 const FEEDS = [
   { id:"bbc",            url: "https://feeds.bbci.co.uk/mundo/rss.xml",                                  tema: "internacional",  fuente: "BBC Mundo",        grupo: "Internacional" },
@@ -506,7 +506,9 @@ const VOCES_ES = [
   "es-AR-ElenaNeural","es-AR-TomasNeural",       // Argentina
   "es-CO-SalomeNeural","es-US-PalomaNeural",     // Colombia / Latino EEUU
   "gl-ES-RoiNeural","gl-ES-SabelaNeural",        // gallego
-  "en-US-AndrewMultilingualNeural|es-AR","en-US-BrianMultilingualNeural|es-AR"   // multilingües con acento argentino
+  "en-US-AndrewMultilingualNeural|es-AR","en-US-BrianMultilingualNeural|es-AR",  // multilingües con acento argentino
+  "es-ES-XimenaMultilingualNeural","es-ES-TristanMultilingualNeural",              // España, multilingües (más naturales)
+  "es-ES-XimenaMultilingualNeural|gl-ES","es-ES-TristanMultilingualNeural|gl-ES"   // las mismas, hablando con acento gallego
 ];
 async function ttsRun(texto, speaker){
   if (!AZURE_KEY || !AZURE_REGION) throw new Error("Falta AZURE_KEY o AZURE_REGION en el Worker");
