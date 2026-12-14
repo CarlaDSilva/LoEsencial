@@ -15,7 +15,7 @@
  * Los feeds que fallen se ignoran solos, así que puedes probar URLs sin miedo.
  */
 
-const WORKER_VER = "21-ligero";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
+const WORKER_VER = "22-voces";   // súbelo en cada cambio; míralo abriendo  TUWORKER/?version
 
 const FEEDS = [
   { id:"bbc",            url: "https://feeds.bbci.co.uk/mundo/rss.xml",                                  tema: "internacional",  fuente: "BBC Mundo",        grupo: "Internacional" },
@@ -504,13 +504,17 @@ const VOCES_ES = [
   "es-ES-ElviraNeural","es-ES-AlvaroNeural",     // España
   "es-MX-DaliaNeural","es-MX-JorgeNeural",       // México
   "es-AR-ElenaNeural","es-AR-TomasNeural",       // Argentina
-  "es-CO-SalomeNeural","es-US-PalomaNeural"      // Colombia / Latino EEUU
+  "es-CO-SalomeNeural","es-US-PalomaNeural",     // Colombia / Latino EEUU
+  "gl-ES-RoiNeural","gl-ES-SabelaNeural",        // gallego
+  "en-US-AndrewMultilingualNeural|es-AR","en-US-BrianMultilingualNeural|es-AR"   // multilingües con acento argentino
 ];
 async function ttsRun(texto, speaker){
   if (!AZURE_KEY || !AZURE_REGION) throw new Error("Falta AZURE_KEY o AZURE_REGION en el Worker");
-  const voz = VOCES_ES.includes(speaker) ? speaker : "es-ES-ElviraNeural";
-  const lang = voz.slice(0,5);
-  const ssml = "<speak version='1.0' xml:lang='" + lang + "'><voice xml:lang='" + lang + "' name='" + voz + "'>" + escXml(texto) + "</voice></speak>";
+  const elegida = VOCES_ES.includes(speaker) ? speaker : "es-ES-ElviraNeural";
+  const [voz, acento] = elegida.split("|");          // "voz|acento": voz multilingüe que habla con ese acento
+  const lang = acento || voz.slice(0,5);
+  const cuerpo = acento ? "<lang xml:lang='" + acento + "'>" + escXml(texto) + "</lang>" : escXml(texto);
+  const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xmlns:mstts='https://www.w3.org/2001/mstts' xml:lang='" + lang + "'><voice name='" + voz + "'>" + cuerpo + "</voice></speak>";
   const r = await fetch("https://" + AZURE_REGION + ".tts.speech.microsoft.com/cognitiveservices/v1", {
     method: "POST",
     headers: {
@@ -525,7 +529,7 @@ async function ttsRun(texto, speaker){
   return abToB64(await r.arrayBuffer());
 }
 async function voz(url) {
-  let texto = (url.searchParams.get("tts") || "").replace(/\s+/g, " ").trim().slice(0, 400);
+  let texto = (url.searchParams.get("tts") || "").replace(/\s+/g, " ").trim().slice(0, 1000);   // párrafo entero: menos cortes
   const speaker = url.searchParams.get("voz") || "es-ES-ElviraNeural";
   if (!texto) return jsonRes({ error: "sin texto" });
   try { return jsonRes({ audio: await ttsRun(texto, speaker) }, 86400); }

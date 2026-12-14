@@ -70,6 +70,9 @@
   .nowmeta .t2{margin-top:2px;}
   .caption{margin-top:14px; padding-top:13px; border-top:1px solid var(--line); font-family:var(--serif); font-size:17px; line-height:1.5; color:var(--text); min-height:1.5em;}
   .caption:empty, .caption[hidden]{display:none;}
+  .caption{max-height:6.2em; overflow-y:auto; position:relative;}
+  .caption .w{transition:background-color .12s, color .12s; border-radius:3px; padding:0 1px;}
+  .caption .w.now{background:var(--accent); color:#fff;}
 
   /* ---------- tono del día ---------- */
   .tono{margin:16px 0 6px;}
@@ -304,7 +307,7 @@
         <div class="sw" data-flag="voiceIA"></div>
       </div>
       <div class="row" style="border:none;">
-        <div style="flex:1"><label for="vozSel">Voz neural</label><div class="hint">España y Latinoamérica.</div></div>
+        <div style="flex:1"><label for="vozSel">Voz neural</label><div class="hint">España, Latinoamérica y Galicia. Las gallegas leen el texto en castellano con fonética gallega.</div></div>
         <select class="dur" id="vozSel" style="max-width:58%">
           <option value="es-ES-ElviraNeural">Elvira (España)</option>
           <option value="es-ES-AlvaroNeural">Álvaro (España)</option>
@@ -314,6 +317,10 @@
           <option value="es-AR-TomasNeural">Tomás (Argentina)</option>
           <option value="es-CO-SalomeNeural">Salomé (Colombia)</option>
           <option value="es-US-PalomaNeural">Paloma (Latino)</option>
+          <option value="en-US-AndrewMultilingualNeural|es-AR">Andrew (acento argentino, más natural)</option>
+          <option value="en-US-BrianMultilingualNeural|es-AR">Brian (acento argentino, más natural)</option>
+          <option value="gl-ES-RoiNeural">Roi (gallego)</option>
+          <option value="gl-ES-SabelaNeural">Sabela (gallega)</option>
         </select>
       </div>
       <div class="vnote" id="vnote"></div>
@@ -356,7 +363,7 @@
 "use strict";
 
 const NOMBRE = "Lo Esencial";
-const APP_VER = "20";   // se ve en Ajustes → Fuente de noticias
+const APP_VER = "21";   // se ve en Ajustes → Fuente de noticias
 const ES_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
 
 const ICON_PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>';
@@ -1157,16 +1164,17 @@ function aplicarVel(){
   try{ iaAudio.defaultPlaybackRate = r; }catch(e){}
   try{ iaAudio.playbackRate = r; }catch(e){}
 }
+// Un trozo = un audio. Antes se partía cada 170 caracteres (incluso a mitad de frase) y cada corte era una pausa.
+// Ahora se agrupan frases enteras hasta ~900 caracteres: una noticia suele ir en un único audio.
 function trocearTTS(txt){
-  const out=[];
-  const frases = (String(txt||"").match(/[^.!?…]+[.!?…]*/g) || [txt]).map(s=>s.trim()).filter(Boolean);
+  const MAX=900, out=[];
+  const frases = (String(txt||"").match(/[^.!?…]+[.!?…]*["»”]?/g) || [txt]).map(s=>s.trim()).filter(Boolean);
+  let act="";
   for(let f of frases){
-    while(f.length>170){
-      let c=f.lastIndexOf(" ",170); if(c<70) c=170;
-      out.push(f.slice(0,c).trim()); f=f.slice(c).trim();
-    }
-    if(f) out.push(f);
+    while(f.length>MAX){ let c=f.lastIndexOf(", ",MAX); if(c<200) c=f.lastIndexOf(" ",MAX); if(act){ out.push(act); act=""; } out.push(f.slice(0,c+1).trim()); f=f.slice(c+1).trim(); }
+    if((act+" "+f).trim().length>MAX){ out.push(act); act=f; } else act=(act+" "+f).trim();
   }
+  if(act) out.push(act);
   return out.filter(s=>s.length);
 }
 function construirColaIA(){
@@ -1178,7 +1186,7 @@ function pararIA(){ try{ if(iaAudio){ iaAudio.onended=null; iaAudio.pause(); } }
 async function ttsSrc(text){
   if(iaB64[text]) return iaB64[text];
   const sep = cfg.workerUrl.includes("?") ? "&" : "?";
-  const d = await (await fetch(cfg.workerUrl + sep + "tts=" + encodeURIComponent(text.slice(0,380)) + "&voz=" + encodeURIComponent(cfg.vozIA||"es-ES-ElviraNeural"))).json();
+  const d = await (await fetch(cfg.workerUrl + sep + "tts=" + encodeURIComponent(text.slice(0,980)) + "&voz=" + encodeURIComponent(cfg.vozIA||"es-ES-ElviraNeural"))).json();
   if(!d.audio) throw new Error(d.error||"sin audio");
   const bin = atob(d.audio), bytes = new Uint8Array(bin.length);
   for(let k=0;k<bin.length;k++) bytes[k] = bin.charCodeAt(k);
@@ -1203,6 +1211,7 @@ async function playSegIA(myGen){
     iaAudio.onended = ()=>{ if(myGen!==gen || !playing) return; iaPos++; playSegIA(myGen); };
     await iaAudio.play();
     aplicarVel();
+    seguirAudio();
     if(iaSegs[iaPos+1]) ttsSrc(iaSegs[iaPos+1].text).catch(()=>{});   // adelanta el siguiente
   }catch(e){
     if(myGen!==gen) return;
@@ -1261,11 +1270,47 @@ function construirCola(){
 }
 
 // FEATURE 5: subtítulo con la frase que se está leyendo
+// El subtítulo se pinta palabra a palabra y se resalta la que suena.
+// Voz del dispositivo: el navegador avisa de cada palabra (evento "boundary").
+// Voz IA (Azure por REST): no da tiempos por palabra, así que se estiman repartiendo la duración del audio
+// según la longitud de cada palabra y las pausas de la puntuación.
+let capWords=[], capPesos=[], capIdx=-1, capRAF=0;
 function setCaption(txt){
   const el = $("#caption"); if(!el) return;
-  if(cfg.subtitulos && txt){ el.textContent = txt; el.hidden = false; }
-  else { el.textContent = ""; el.hidden = true; }
+  cancelAnimationFrame(capRAF); capIdx=-1;
+  if(!(cfg.subtitulos && txt)){ el.textContent=""; el.hidden=true; capWords=[]; return; }
+  const partes = String(txt).split(/(\s+)/);
+  el.innerHTML = ""; capWords=[]; capPesos=[]; let acum=0, car=0;
+  partes.forEach(p=>{
+    if(/^\s+$/.test(p) || !p){ el.appendChild(document.createTextNode(p)); car+=p.length; return; }
+    const sp=document.createElement("span"); sp.className="w"; sp.textContent=p; el.appendChild(sp);
+    acum += p.length + 1 + (/[,;:]$/.test(p)?3:0) + (/[.!?…]["»”]?$/.test(p)?6:0);
+    capWords.push({el:sp, ini:car}); capPesos.push(acum); car+=p.length;
+  });
+  el.hidden=false;
 }
+function marcarPalabra(i){
+  if(i===capIdx || i<0 || i>=capWords.length) return;
+  if(capIdx>=0 && capWords[capIdx]) capWords[capIdx].el.classList.remove("now");
+  capIdx=i; capWords[i].el.classList.add("now");
+  const cap=$("#caption"), w=capWords[i].el;   // el subtítulo tiene altura fija: desplazarlo para que la palabra se vea
+  if(cap && cap.scrollHeight>cap.clientHeight) cap.scrollTop = Math.max(0, w.offsetTop - cap.offsetTop - cap.clientHeight/3);
+}
+function seguirAudio(){
+  cancelAnimationFrame(capRAF);
+  const paso=()=>{
+    if(!playing || !iaAudio || !capWords.length) return;
+    const d=iaAudio.duration;
+    if(d && isFinite(d)){
+      const objetivo=(iaAudio.currentTime/d)*capPesos[capPesos.length-1];
+      let i=capPesos.findIndex(w=>w>=objetivo); if(i<0) i=capWords.length-1;
+      marcarPalabra(i);
+    }
+    capRAF=requestAnimationFrame(paso);
+  };
+  capRAF=requestAnimationFrame(paso);
+}
+function palabraPorCaracter(ci){ let i=0; while(i+1<capWords.length && capWords[i+1].ini<=ci) i++; marcarPalabra(i); }
 
 function uiPlaying(on){
   document.body.classList.toggle("playing", on);
@@ -1291,6 +1336,7 @@ function speakNext(myGen){
   if(voz){ u.voice=voz; u.lang=voz.lang||"es-ES"; } else u.lang="es-ES";
   u.rate = clampRate(chunk.rate*(cfg.speed||1));
   u.pitch = pitchFor();
+  u.onboundary = ev=>{ if(myGen===gen && ev.name!=="sentence") palabraPorCaracter(ev.charIndex||0); };
   u.onend = ()=>{ if(myGen!==gen) return; qi++; speakNext(myGen); };
   u.onerror = ()=>{ if(myGen!==gen) return; qi++; speakNext(myGen); };
   speechSynthesis.speak(u);
@@ -1442,7 +1488,7 @@ function poblarSelectorVoces(){
     if(voz && v.voiceURI===voz.voiceURI) o.selected=true; sel.appendChild(o); });
 }
 { const sel=$("#voiceSel"); if(sel) sel.onchange=()=>{ cfg.voiceURI=sel.value; voz=voices.find(v=>v.voiceURI===cfg.voiceURI)||voz; save(); }; }
-{ const vs=$("#vozSel"); if(vs){ if(!/^es-/.test(cfg.vozIA||"")){ cfg.vozIA="es-ES-ElviraNeural"; save(); } vs.value=cfg.vozIA; vs.onchange=()=>{ cfg.vozIA=vs.value; iaB64={}; iaSegs=[]; iaPos=0; save(); }; } }
+{ const vs=$("#vozSel"); if(vs){ if(!/^(es-|gl-|en-US-\w+Multilingual)/.test(cfg.vozIA||"")){ cfg.vozIA="es-ES-ElviraNeural"; save(); } vs.value=cfg.vozIA; vs.onchange=()=>{ cfg.vozIA=vs.value; iaB64={}; iaSegs=[]; iaPos=0; save(); }; } }
 poblarSelectorVoces();
 
 const speed=$("#speed"), speedVal=$("#speedVal");
